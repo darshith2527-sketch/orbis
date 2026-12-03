@@ -48,6 +48,12 @@ export class ViewManager {
    * showing through where the page content should be.
    */
   private suppressed = false;
+  /**
+   * Tabs whose view has been told to load something. A tab restored from the
+   * last session has history but no Chromium page yet; it is loaded the first
+   * time it becomes active, so a restore of many tabs doesn't load them all.
+   */
+  private loaded = new Set<string>();
 
   constructor(private deps: ViewManagerDeps) {}
 
@@ -187,6 +193,7 @@ export class ViewManager {
    */
   loadInTab(tabId: string, url: string): void {
     const view = this.ensureView(tabId);
+    this.loaded.add(tabId);
     this.deps.engine.intents.expect(tabId, 'load', url);
     void view.webContents.loadURL(url).catch(() => {
       // A rejected loadURL still emits did-fail-load, which is where the
@@ -210,6 +217,7 @@ export class ViewManager {
     const view = this.views.get(tabId);
     if (!view) return;
     this.views.delete(tabId);
+    this.loaded.delete(tabId);
     this.deps.engine.intents.clearTab(tabId);
     this.deps.window.contentView.removeChildView(view);
     // Release the renderer process rather than leaking it for the session's
@@ -233,6 +241,12 @@ export class ViewManager {
   showActive(): void {
     const state = this.deps.engine.getState();
     const activeId = state.activeTabId;
+    // A restored tab becoming active for the first time. Loaded even while an
+    // internal page hides it, so the page is ready when the user returns to it.
+    const active = activeId ? state.tabs[activeId] : undefined;
+    if (active && active.currentIndex >= 0 && !this.loaded.has(active.id)) {
+      this.loadInTab(active.id, active.entries[active.currentIndex].url);
+    }
     for (const [tabId, view] of this.views.entries()) {
       const tab = state.tabs[tabId];
       const hasPage = !!tab && tab.currentIndex >= 0;

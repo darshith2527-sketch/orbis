@@ -77,6 +77,29 @@ Still needs a human hand:
 - [ ] Resizing the window by hand (layout tracking itself is verified above)
 - [ ] Walk the full edge-case list in `README.md`
 
+## Persistence — session restore (Phase 5, first part)
+
+Open tabs, each tab's full path and marker (so the forward branch survives), tab order, the active
+tab, opener relationships and the id counters are saved to `session.json` in the app's userData
+folder and restored on launch. `src/main/persistence/session.ts`, 14 tests in `session.test.ts`.
+
+- Saved 500 ms after the last change, and flushed on window close and on quit. Written to a temp
+  file and renamed, so a crash mid-write keeps the previous session.
+- On load the file is shape-checked, the counters must be ahead of every restored id, and the
+  validator must pass. Anything else is moved aside as `session.json.corrupt-<time>` and ORBIS
+  starts fresh.
+- Not saved: the action log, and `isLoading` / `loadError`.
+- Restored tabs load lazily: only the active tab loads on launch; the others load when first
+  switched to.
+- Sidebar-collapsed and inspector-open are kept in the renderer's localStorage.
+
+Verified live (quit through the app menu, relaunch): tabs, titles and markers restored; Forward and
+Back on a restored tab work; the background tab loads only on switch; the next new tab is `tab-3`
+(no id collision); validator passes; sidebar setting survives a restart.
+
+Not yet: history of **closed** tabs is still lost — the History page reads open tabs only. A
+separate visit-history store is the next persistence step. Bookmarks and downloads don't exist.
+
 ## UI redesign — implemented
 
 A design system (`DESIGN.md`) plus a redesigned shell and six internal pages. The engine was not
@@ -110,8 +133,8 @@ Nine of the ten signature features. Workspaces, Smart Tab Groups, Universal Comm
 Time Machine, AI Research Assistant, Tab Relationship Map (the *data* is recorded — `relationships`
 and `openerTabId` — but there is no view), Split View, Browsing Insights, Focus Mode.
 
-Also absent: persistence of any kind, bookmarks, downloads, searchable history, keyboard shortcuts,
-settings. No database — SQLite and Drizzle were planned but Phase 1 has nothing durable to store.
+Also absent at Phase 1: persistence, bookmarks, downloads, searchable history, keyboard shortcuts,
+settings. (Session persistence has since been added — see "Persistence" above.)
 
 This is the foundation layer, and it is the layer the hackathon grades.
 

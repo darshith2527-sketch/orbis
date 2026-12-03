@@ -4,6 +4,7 @@ import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
 import { activeTab, currentEntry } from './engine/state';
 import { ViewManager } from './browser/view-manager';
+import { SessionStore } from './persistence/session';
 import {
   CHANNELS,
   isOptionalTabId,
@@ -35,12 +36,15 @@ let chrome: WebContentsView | null = null;
 let views: ViewManager | null = null;
 let engine: BrowserEngine | null = null;
 let lastRecord: LogRecord | null = null;
+let session: SessionStore | null = null;
 
 function payload(): StatePayload {
   return { state: engine!.getState(), lastRecord };
 }
 
 function broadcast(): void {
+  // Every state change passes through here, so this is the one place to save.
+  if (engine) session?.schedule(engine.getState());
   chrome?.webContents.send(CHANNELS.stateChanged, payload());
 }
 
@@ -79,7 +83,9 @@ function createWindow(): void {
   layoutChrome();
   window.on('resize', layoutChrome);
 
-  engine = new BrowserEngine(systemClock);
+  // Restore the last session, or start fresh on a first run or an unreadable
+  // file. Also runs when macOS reopens the window from the Dock.
+  engine = new BrowserEngine(systemClock, session?.load() ?? undefined);
   views = new ViewManager({ window, engine, onStateChanged: syncAndBroadcast });
 
   // The chrome is ours; anything it tries to navigate to externally opens in
@@ -105,6 +111,7 @@ function createWindow(): void {
     syncAndBroadcast();
   });
 
+  window.on('close', () => session?.flush());
   window.on('closed', () => {
     views?.destroyAll();
     window = null;
@@ -229,6 +236,7 @@ if (!app.requestSingleInstanceLock()) {
 
 app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return;
+  session = new SessionStore(join(app.getPath('userData'), 'session.json'));
   registerIpc();
   createWindow();
 
@@ -236,6 +244,8 @@ app.whenReady().then(() => {
     if (!window) createWindow();
   });
 });
+
+app.on('before-quit', () => session?.flush());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

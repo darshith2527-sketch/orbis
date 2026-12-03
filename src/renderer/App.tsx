@@ -28,8 +28,8 @@ export function App() {
   const [lastRecord, setLastRecord] = useState<LogRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [destination, setDestination] = useState<Destination>('start');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = usePref('orbis.sidebarCollapsed', false);
+  const [inspectorOpen, setInspectorOpen] = usePref('orbis.inspectorOpen', true);
   const errorTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -267,4 +267,20 @@ function humanise(reason: string): string {
     default:
       return reason;
   }
+}
+
+/**
+ * A boolean view preference that survives restarts. Kept in the renderer's
+ * localStorage: these are layout choices, not browser state, so they don't
+ * belong in the engine or the session file.
+ */
+function usePref(key: string, fallback: boolean) {
+  const [value, setValue] = useState<boolean>(() => {
+    const saved = window.localStorage.getItem(key);
+    return saved === null ? fallback : saved === 'true';
+  });
+  useEffect(() => {
+    window.localStorage.setItem(key, String(value));
+  }, [key, value]);
+  return [value, setValue] as const;
 }
