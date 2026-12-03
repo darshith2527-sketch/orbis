@@ -167,9 +167,11 @@ export function validate(state: BrowserState, ctx: TransitionContext = {}): Vali
       }
     }
 
-    // I8 — Back, Forward, switch and close never change any path's length.
+    // I8 — Back, Forward, switch, an in-place address change and the like never
+    // change any path's length.
     if (
       action === 'BACK' ||
+      action === 'URL_REPLACED' ||
       action === 'FORWARD' ||
       action === 'TAB_SWITCHED' ||
       action === 'WORKSPACE_SWITCHED' ||

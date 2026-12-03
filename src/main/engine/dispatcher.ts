@@ -26,8 +26,9 @@ import * as wsOps from './workspaces';
  */
 
 export type Action =
-  | { type: 'NAVIGATED'; url: string; navigationType?: NavigationType }
+  | { type: 'NAVIGATED'; url: string; navigationType?: NavigationType; fromStart?: boolean }
   | { type: 'REDIRECTED'; url: string }
+  | { type: 'URL_REPLACED'; tabId: string; url: string }
   | { type: 'BACK' }
   | { type: 'FORWARD' }
   | { type: 'RELOADED' }
@@ -74,6 +75,7 @@ function actedTabOf(state: BrowserState, action: Action): string | null {
     case 'LOAD_STOPPED':
     case 'NAVIGATION_ABORTED':
     case 'TAB_MOVED':
+    case 'URL_REPLACED':
       return action.tabId;
     case 'TAB_CREATED':
     case 'TAB_DUPLICATED':
@@ -182,11 +184,13 @@ export class BrowserEngine {
       case 'NAVIGATED':
         return nav.visit(
           state,
-          { url: action.url, navigationType: action.navigationType },
+          { url: action.url, navigationType: action.navigationType, fromStart: action.fromStart },
           this.clock,
         );
       case 'REDIRECTED':
         return nav.redirect(state, { url: action.url }, this.clock);
+      case 'URL_REPLACED':
+        return nav.replaceUrl(state, { tabId: action.tabId, url: action.url });
       case 'BACK':
         return nav.back(state);
       case 'FORWARD':

@@ -30,7 +30,7 @@ function entryId(state: BrowserState): string {
  */
 export function visit(
   state: BrowserState,
-  params: { url: string; navigationType?: NavigationType },
+  params: { url: string; navigationType?: NavigationType; fromStart?: boolean },
   clock: Clock,
 ): ActionResult {
   const tab = activeTab(state);
@@ -41,6 +41,10 @@ export function visit(
 
   const next = cloneState(state);
   const t = next.tabs[tab.id];
+  // From the Start page that Back reached, the user stands before the tab's
+  // first page: everything in the path lies ahead and is discarded, as a new
+  // visit discards any forward branch.
+  if (params.fromStart) t.currentIndex = -1;
 
   const discarded = t.entries.length - (t.currentIndex + 1);
   // Where this page was reached from: the page on screen, or for a tab's first
@@ -109,6 +113,32 @@ export function redirect(state: BrowserState, params: { url: string }, clock: Cl
 }
 
 /** Back: move the marker one step toward the start. Never removes an entry. */
+/**
+ * The page changed its own address without making a new step: a
+ * history.replaceState, or a single-page site settling on its canonical URL as
+ * it loads. Chromium keeps one history entry for that, and so does ORBIS —
+ * the current entry's address is updated in place. Recording it as a new visit
+ * would leave invisible copies of the page behind it, and Back would walk into
+ * them instead of leaving.
+ */
+export function replaceUrl(
+  state: BrowserState,
+  params: { tabId: string; url: string },
+): ActionResult {
+  const tab = state.tabs[params.tabId];
+  if (!tab) return { ok: false, reason: 'NO_SUCH_TAB' };
+  const entry = currentEntry(tab);
+  if (!entry) return { ok: false, reason: 'EMPTY_TAB' };
+  const normalised = normaliseUrl(params.url);
+  if (!normalised.ok || !normalised.url) return { ok: false, reason: 'INVALID_URL' };
+
+  const next = cloneState(state);
+  const target = next.tabs[tab.id].entries[tab.currentIndex];
+  const from = target.url;
+  target.url = normalised.url;
+  return { ok: true, state: next, detail: { from, to: target.url, noop: from === target.url } };
+}
+
 export function back(state: BrowserState): ActionResult {
   const tab = activeTab(state);
   if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
@@ -283,6 +313,9 @@ export function navigationAborted(
       const taken = new Set(Object.values(next.tabs).flatMap((x) => x.entries.map((e) => e.id)));
       const back = params.restoreForward.filter((e) => e.tabId === t.id && !taken.has(e.id));
       t.entries.push(...back.map((e) => ({ ...e })));
+      // A visit from the Start page cut the whole path; it comes back with the
+      // marker on its first page, where Back had left it.
+      if (t.currentIndex === -1 && t.entries.length) t.currentIndex = 0;
     }
   }
 

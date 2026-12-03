@@ -123,7 +123,8 @@ export type ActionType =
   | 'WORKSPACE_SWITCHED'
   | 'WORKSPACE_RENAMED'
   | 'WORKSPACE_DELETED'
-  | 'TAB_MOVED';
+  | 'TAB_MOVED'
+  | 'URL_REPLACED';
 
 export type Outcome = 'OK' | 'REFUSED' | 'ROLLED_BACK';
 

@@ -269,7 +269,8 @@ function registerIpc(): void {
     return { ok: true };
   });
 
-  ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown) => {
+  ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown, opts: unknown) => {
+    const fromStart = !!opts && (opts as { fromStart?: unknown }).fromStart === true;
     if (!isUrlInput(raw)) return reply(false, 'INVALID_URL');
     // What the user typed may be an address or a search. Resolving it here
     // keeps the engine strict — only well-formed http(s) URLs enter history —
@@ -277,11 +278,12 @@ function registerIpc(): void {
     const resolved = resolveOmniboxInput(raw);
     if (!resolved) return reply(false, 'INVALID_URL');
     const before = activeTab(engine!.getState());
-    const forward = before ? before.entries.slice(before.currentIndex + 1) : [];
+    const forward = before ? before.entries.slice(fromStart ? 0 : before.currentIndex + 1) : [];
     const { record } = engine!.dispatch({
       type: 'NAVIGATED',
       url: resolved.url,
       navigationType: 'address-bar',
+      ...(fromStart ? { fromStart } : {}),
     });
     lastRecord = record;
     if (record.outcome === 'OK') {

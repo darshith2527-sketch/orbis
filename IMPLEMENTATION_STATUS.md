@@ -448,3 +448,50 @@ on the side facing it, easing back when the pointer leaves. Stops while the page
 scrolled away; with Reduce Motion on, one still frame and no mouse reaction. Inspired by a
 reference clip, but drawn in code rather than embedding a video: sharp at any size, on-brand
 colours, no licensing question. Measured in the running app: 121 fps with the orb, 119 without.
+
+## Back and Forward fixes — 2026-12-04
+
+The problem: on YouTube (and GitHub) the Back button looked dead or went nowhere, and there
+was no way back to the Start page.
+
+The cause: sites change their own address while loading. YouTube and GitHub call
+`history.replaceState` to settle on a canonical address, and on a first visit YouTube reloads
+itself once (`?themeRefresh=1`). ORBIS recorded each of these as a new visit, leaving hidden
+copies of the same page behind it, so Back "went back" to the same page. One tab had collected 28
+copies of github.com.
+
+The fix:
+
+- **Replacements are not visits.** If Chromium's active history index did not move forward, the
+  page replaced its entry. This holds for in-page changes (`replaceState`) and for full loads over
+  itself (reload, `location.replace`, YouTube's refresh). A new engine action, `URL_REPLACED`,
+  updates the current entry in place: same id, path length unchanged, checked by I8. An address
+  equal to the current one is never a new visit.
+- **Backspace is Back**, in the web page and on ORBIS pages, except while typing in a field
+  (inputs, text areas, editable content, and controls such as sliders or grids).
+- **A visit from the Start page that Back reached starts the tab's path over**, as in Chrome.
+  For example: GitHub, Back to Start, then YouTube leaves just YouTube, so Back from YouTube
+  returns to the Start page rather than to GitHub. If that load is stopped, the old path comes
+  back. This is the `fromStart` flag on `NAVIGATED`.
+
+Tests: `tests/unit/url-replaced.test.ts` has 8 tests. The suite has 304 tests, all passing, and
+typecheck is clean.
+
+Verified in the running app (fresh profile, built app):
+
+- Opening YouTube from the Start page records 1 entry. YouTube's self-refresh and address
+  tidy-up show as two `URL_REPLACED` records.
+- GitHub stays at 1 entry after 30 s.
+- A real Backspace key press in the YouTube page went Back to GitHub. Another on GitHub, the
+  tab's first page, went to the Start page.
+- A YouTube search is 1 step. Back went results → YouTube home → GitHub → Start page, and
+  Forward ×3 returned to the results.
+- GitHub → Back to Start → YouTube left the path as just YouTube. Back went to the Start page
+  and Forward returned to YouTube.
+- An example.com link click (a full load with a redirect) still adds a step. Back ×3 reached
+  Start and Forward ×3 reached the end.
+- No invariant failures throughout.
+
+Not verified with a real key press: Backspace inside a text field. The test tool sent it through
+accessibility instead of as a keystroke. The guard is in code (`BACKSPACE_IS_BACK` in
+`view-manager.ts`, `isEditable` in `App.tsx`).

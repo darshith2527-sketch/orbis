@@ -80,6 +80,12 @@ export class ViewManager {
    * time it becomes active, so a restore of many tabs doesn't load them all.
    */
   private loaded = new Set<string>();
+  /**
+   * Each tab's position in Chromium's own history after its last commit. An
+   * in-page address change that doesn't move it forward replaced the entry
+   * rather than adding one (see did-navigate-in-page).
+   */
+  private chromiumIndex = new Map<string, number>();
 
   constructor(private deps: ViewManagerDeps) {}
 
@@ -110,6 +116,26 @@ export class ViewManager {
     // ORBIS's own shortcuts win over the page's, as in every browser: the page
     // never sees them, and the interface acts on them instead.
     wc.on('before-input-event', (event, input) => {
+      // Backspace is Back when nothing editable has focus in the page. The page
+      // still receives the key (it can't be held back while we ask), and the
+      // check is strict (see BACKSPACE_IS_BACK), so an editor, a canvas app or a
+      // game that uses Backspace is never navigated away from.
+      if (
+        input.type === 'keyDown' &&
+        input.key === 'Backspace' &&
+        !input.meta &&
+        !input.control &&
+        !input.alt &&
+        !input.shift
+      ) {
+        void wc
+          .executeJavaScript(BACKSPACE_IS_BACK, false)
+          .then((back: unknown) => {
+            if (back === true) this.deps.onShortcut?.('[');
+          })
+          .catch(() => {});
+        return;
+      }
       const key = shortcutFor(input, process.platform === 'darwin');
       if (!key) return;
       event.preventDefault();
@@ -126,10 +152,24 @@ export class ViewManager {
      * demonstrate. The intent registry is what tells the two apart.
      */
     wc.on('did-navigate', (_e, url) => {
+      const before = this.chromiumIndex.get(tabId);
+      const now = wc.navigationHistory.getActiveIndex();
+      this.chromiumIndex.set(tabId, now);
       this.deps.onPageLeft?.(tabId);
       const claimed = engine.intents.claim(tabId, url);
       if (claimed) {
         // Ours. The engine already recorded the history effect; nothing to do.
+        onStateChanged();
+        return;
+      }
+      // A page that loads over itself (location.reload, location.replace, or a
+      // site such as YouTube refreshing itself on a first visit) replaced
+      // Chromium's entry rather than adding one. Recording it as a visit left a
+      // copy of the page behind it, so Back seemed to do nothing.
+      const tab = engine.getState().tabs[tabId];
+      const current = tab?.entries[tab.currentIndex];
+      if (current && (sameAddress(current.url, url) || (before !== undefined && now === before))) {
+        if (!sameAddress(current.url, url)) engine.dispatch({ type: 'URL_REPLACED', tabId, url });
         onStateChanged();
         return;
       }
@@ -138,13 +178,31 @@ export class ViewManager {
       onStateChanged();
     });
 
-    // A hash change or history.pushState inside one document. Treated as a real
-    // navigation, which matches pushState semantics, and therefore truncates
-    // the forward branch exactly as a link would.
+    // An address change inside one document. Two kinds, told apart by whether
+    // Chromium's own history moved forward:
+    //  - a new step (an in-page link, a hash change, history.pushState) is a
+    //    real navigation, and truncates the forward branch as a link would;
+    //  - a replacement (history.replaceState, or a site such as YouTube or
+    //    GitHub settling on its own address while it loads) updates the current
+    //    entry in place. Recording those as visits left invisible copies of the
+    //    page behind it, so Back stayed on the same page.
+    // An address equal to the current one is never a new step either.
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return;
+      const before = this.chromiumIndex.get(tabId);
+      const now = wc.navigationHistory.getActiveIndex();
+      this.chromiumIndex.set(tabId, now);
       if (engine.intents.claim(tabId, url)) {
         onStateChanged();
+        return;
+      }
+      const tab = engine.getState().tabs[tabId];
+      const current = tab?.entries[tab.currentIndex];
+      if (current && (sameAddress(current.url, url) || (before !== undefined && now <= before))) {
+        if (!sameAddress(current.url, url)) {
+          engine.dispatch({ type: 'URL_REPLACED', tabId, url });
+          onStateChanged();
+        }
         return;
       }
       if (engine.getState().activeTabId !== tabId) return;
@@ -400,6 +458,7 @@ export class ViewManager {
     if (!view) return;
     this.views.delete(tabId);
     this.loaded.delete(tabId);
+    this.chromiumIndex.delete(tabId);
     this.deps.onPageLeft?.(tabId);
     this.deps.engine.intents.clearTab(tabId);
     // After the window's 'closed' event its contentView throws "Object has been
@@ -484,3 +543,26 @@ export function popupMenu<A extends string>(
     menu.popup({ window, callback: () => resolve(chosen) });
   });
 }
+
+/** The same address, ignoring the trailing-slash difference Chromium and the engine disagree on. */
+function sameAddress(a: string, b: string): boolean {
+  try {
+    return new URL(a).href === new URL(b).href;
+  } catch {
+    return a === b;
+  }
+}
+
+/**
+ * Run in the page on Backspace: true unless focus is somewhere Backspace may
+ * mean something — a field, an editable region, a canvas (games, design
+ * tools), an embedded frame or plugin, or a widget that claims the keyboard.
+ */
+const BACKSPACE_IS_BACK = `(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body || el === document.documentElement) return true;
+  if (el.isContentEditable) return false;
+  if (/^(INPUT|TEXTAREA|SELECT|CANVAS|IFRAME|FRAME|EMBED|OBJECT|VIDEO|AUDIO)$/.test(el.tagName)) return false;
+  const role = el.getAttribute('role');
+  return !(role && /^(textbox|searchbox|combobox|application|slider|spinbutton|grid)$/.test(role));
+})()`;

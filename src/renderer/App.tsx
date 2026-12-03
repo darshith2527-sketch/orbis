@@ -65,6 +65,8 @@ export function App() {
   const { bookmarks, apply: applyBookmarks } = useBookmarks(state);
   // Cmd/Ctrl+D needs the latest toggle, which is built after the early return below.
   const toggleBookmarkRef = useRef<(() => void) | null>(null);
+  // Whether Back has anywhere to go, for the Backspace shortcut (set each render).
+  const canBackRef = useRef(false);
 
   useEffect(() => {
     void window.orbis.getState().then((p) => {
@@ -92,20 +94,36 @@ export function App() {
     [flash],
   );
 
-  /** Navigating always returns to the web view — that is where the page lands. */
-  const navigate = useCallback(
-    async (url: string) => {
-      const reply = await run(() => window.orbis.navigate(url));
-      if (reply.ok) setDestination('web');
-      return reply;
-    },
-    [run],
-  );
-
   const activeTab = useMemo(() => {
     if (!state?.activeTabId) return null;
     return state.tabs[state.activeTabId] ?? null;
   }, [state]);
+
+  // The tab whose first page Back left for the Start page. While that Start
+  // page is still on screen, the user stands before the tab's path, so a new
+  // visit starts the path over instead of adding to it, as in other browsers.
+  const backedToStart = useRef<string | null>(null);
+  useEffect(() => {
+    if (destination !== 'start') backedToStart.current = null;
+  }, [destination]);
+
+  /** Navigating always returns to the web view — that is where the page lands. */
+  const navigate = useCallback(
+    async (url: string) => {
+      const fromStart =
+        destination === 'start' &&
+        !!activeTab &&
+        activeTab.currentIndex === 0 &&
+        backedToStart.current === activeTab.id;
+      const reply = await run(() => window.orbis.navigate(url, fromStart ? { fromStart } : {}));
+      if (reply.ok) {
+        backedToStart.current = null;
+        setDestination('web');
+      }
+      return reply;
+    },
+    [run, destination, activeTab],
+  );
 
   // Back and Forward step between a tab's first page and the Start page it was
   // opened from. That step is interface-only: the engine's history is unchanged.
@@ -121,6 +139,7 @@ export function App() {
       return;
     }
     if (canBackToStart(activeTab, destination, tabs ?? {})) {
+      backedToStart.current = activeTab!.id;
       setDestination('start');
       return;
     }
@@ -164,6 +183,22 @@ export function App() {
         const at = order.indexOf(state?.activeTabId ?? '');
         const step = e.shiftKey ? -1 : 1;
         if (order.length > 1) openTab(order[(at + step + order.length) % order.length]);
+        return;
+      }
+      // Backspace is Back, as it was in browsers for years, but only when nothing
+      // editable has focus: never while typing in a field.
+      if (
+        e.key === 'Backspace' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !isEditable(e.target)
+      ) {
+        if (canBackRef.current) {
+          e.preventDefault();
+          goBack();
+        }
         return;
       }
       const mod = e.metaKey || e.ctrlKey;
@@ -232,6 +267,7 @@ export function App() {
     (!!activeTab && activeTab.currentIndex > 0) ||
     canBackToStart(activeTab, destination, state.tabs) ||
     canBackToOpener(activeTab, destination, state.tabs);
+  canBackRef.current = canBack;
   const canForward =
     (!!activeTab &&
       activeTab.currentIndex >= 0 &&
@@ -536,4 +572,10 @@ function usePref(key: string, fallback: boolean) {
     window.localStorage.setItem(key, String(value));
   }, [key, value]);
   return [value, setValue] as const;
+}
+
+/** A text field, text area, select or editable region, where Backspace edits. */
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
 }

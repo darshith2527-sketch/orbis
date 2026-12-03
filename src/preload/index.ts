@@ -56,7 +56,9 @@ const api = {
     ipcRenderer.on(CHANNELS.permissionPrompts, listener);
     return () => ipcRenderer.removeListener(CHANNELS.permissionPrompts, listener);
   },
-  navigate: (url: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.navigate, url),
+  /** `fromStart`: the Start page Back reached is on screen, so the visit starts the tab's path over. */
+  navigate: (url: string, opts?: { fromStart?: boolean }): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.navigate, url, opts),
   back: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.back),
   forward: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.forward),
   reload: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.reload),
