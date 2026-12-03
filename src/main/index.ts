@@ -13,6 +13,7 @@ import { systemClock } from './engine/clock';
 import { activeTab, createInitialState, currentEntry } from './engine/state';
 import { popupMenu, ViewManager, WEB_PARTITION } from './browser/view-manager';
 import { tabMenuItems } from './browser/context-menu';
+import { browserUserAgent } from './browser/user-agent';
 import { PermissionGate } from './browser/permissions';
 import { PermissionStore, isWebOrigin } from './persistence/permissions';
 import { SessionStore } from './persistence/session';
@@ -142,7 +143,9 @@ function createWindow(): void {
   // Website permission requests are answered by the gate, which asks the user
   // through the interface. Created per window because it needs this window's tabs.
   gate = new PermissionGate(permissionStore!, (wc) => views?.tabIdFor(wc) ?? null, sendPrompts);
-  gate.attach(electronSession.fromPartition(WEB_PARTITION));
+  const web = electronSession.fromPartition(WEB_PARTITION);
+  gate.attach(web);
+  web.setUserAgent(browserUserAgent(app.userAgentFallback));
 
   // The chrome is ours; anything it tries to navigate to externally opens in
   // the user's real browser rather than replacing our UI.

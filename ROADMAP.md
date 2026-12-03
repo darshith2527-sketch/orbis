@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-04 (tab duplication, context menus, Back to the opening tab)
+Last updated: 2026-12-04 (Phase 1 written up: product brief, engine, environments, CI)
 
 ---
 
@@ -15,19 +15,19 @@ Last updated: 2026-12-04 (tab duplication, context menus, Back to the opening ta
 
 | | Item | Notes |
 | --- | --- | --- |
-| ✅ | Identity, name, tagline, design direction | ORBIS, "The web, connected.", `DESIGN.md` |
-| 🟡 | Target users and the problems ORBIS solves | Partly in `ORBIS_PROJECT_CONTEXT.md`; 👤 needs your call on who it is for |
-| ✅ | The ten signature features | Listed in Phase 4 |
-| 👤 | Minimum viable release | Proposal below; needs your decision |
-| 👤 | Features essential for the first public version | Proposal below |
-| 🟡 | Browser engine choice and its implications | Chromium through Electron. Licensing (MIT + Chromium's BSD), and the duty to ship each Electron security release, are not yet written up |
+| ✅ | Identity, name, tagline, design direction | ORBIS, "The web, connected."; `PRODUCT.md`, `DESIGN.md`. Name not trademark-checked |
+| 👤 | Target users and the problems ORBIS solves | Written up in `PRODUCT.md`: people who research across many tabs, students first. Needs your confirmation |
+| ✅ | The ten signature features | `PRODUCT.md`; status in Phase 4 |
+| 👤 | Minimum viable release | Proposal in `PRODUCT.md`; needs your decision |
+| 👤 | Features essential for the first public version | Proposal in `PRODUCT.md` (AI assistant, Split View, Focus Mode after 1.0); needs your decision |
+| ✅ | Browser engine choice and its implications | `ENGINE.md`: alternatives, licensing, distribution (size, signing, no DRM video), the Electron update duty and the upgrade checklist. Websites now get a plain Chrome user agent so Google sign-in is not refused. 👤 a licence for ORBIS's own code |
 | ✅ | Desktop application architecture | `ARCHITECTURE.md` |
 | ✅ | Frontend, backend, storage and communication architecture | `ARCHITECTURE.md`, `DATABASE.md`, `src/shared/ipc.ts` |
 | ✅ | Tab and navigation-history data models | `src/shared/types.ts` |
 | ✅ | How browser data is stored locally | JSON files in the user-data folder, atomic writes |
 | ✅ | Modular project structure | engine / browser / persistence / renderer |
-| ✅ | Git, branches, commits, documentation | |
-| 🟡 | Development, testing and production environments | Dev, tests and production build exist; no CI yet |
+| ✅ | Git, branches, commits, documentation | Branch and commit rules in `README.md` → Git |
+| ✅ | Development, testing and production environments | `README.md` → Environments; CI on GitHub Actions runs typecheck, tests and a production build on Linux, macOS and Windows for every push |
 
 ## Phase 2 — Core browser engine
 
@@ -49,7 +49,7 @@ Last updated: 2026-12-04 (tab duplication, context menus, Back to the opening ta
 | ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
 | ✅ | Action logging | Every action, contiguous sequence numbers |
 | ✅ | History consistency validation | 10 invariants checked after every action |
-| ✅ | Edge-case tests | 249 tests |
+| ✅ | Edge-case tests | 251 tests |
 
 ## Phase 3 — Professional browser interface
 
@@ -76,10 +76,10 @@ Last updated: 2026-12-04 (tab duplication, context menus, Back to the opening ta
 | ⬜ | 2. Workspaces | |
 | ⬜ | 3. Smart Tab Groups | |
 | ✅ | 4. Universal Command Center (⌘K) | Searches open tabs, bookmarks, history, ORBIS pages and actions; opens typed addresses and web searches; keyboard-first. Verified with real key presses |
-| 🟡 | 3. Session Time Machine | Restores the last session only; no browsable snapshots |
+| 🟡 | 5. Session Time Machine | Restores the last session only; no browsable snapshots |
 | ⬜ 👤 | 6. AI Research Assistant | Needs your choice of AI provider, and who pays for usage |
 | ✅ | 7. Tab Relationship Map | Tracks openers, draws them, switches to a tab on click |
-| ⬜ | 6. Split View | |
+| ⬜ | 8. Split View | |
 | 🟡 | 9. Browsing Insights | Real counts and daily chart. No date-range filter. Time-on-site is deliberately not tracked |
 | ⬜ | 10. Focus Mode | |
 
@@ -118,7 +118,7 @@ delete, saved across restarts. Verified in the running app.
 | ⬜ | Memory, CPU, startup time | |
 | ⬜ | Window resizing and display scaling | |
 | 🟡 | Fix crashes and critical bugs | Quit crash fixed (`dae85e0`) |
-| ⬜ | Full test suite before every release | Needs CI |
+| 🟡 | Full test suite before every release | CI runs it on every push; not yet a required gate on releases (no release pipeline yet) |
 
 ## Phase 7 — Security and privacy
 
@@ -217,16 +217,13 @@ delete, saved across restarts. Verified in the running app.
 
 ## Proposed MVP (👤 for your decision)
 
-Everything in Phases 2, 5 and 7, plus these signature features: Command Center, Workspaces, Tab
-Groups, Session Time Machine, Visual History Map, Tab Relationship Map, Insights. AI Research
-Assistant, Split View and Focus Mode follow in 1.1, so the first release ships no half-built
-feature. macOS first, as the checklist advises, then Windows and Linux.
+See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 
 ## Build order from here
 
 1. Workspaces, then Tab Groups
 2. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
-3. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
+3. App icon; Linux and Windows installers (CI already builds the app on all three)
 4. Auto-update, once signing is decided
 5. Split View, Focus Mode, AI Research Assistant
 6. Website and release

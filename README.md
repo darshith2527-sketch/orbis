@@ -25,7 +25,7 @@ npm run dev          # launches ORBIS
 Other scripts:
 
 ```bash
-npm test             # 90 unit + integration tests on the engine
+npm test             # 251 unit and integration tests
 npm run typecheck    # strict TypeScript across main, preload and renderer
 npm run build        # production build into out/
 npm run dist:mac     # unsigned Apple Silicon .dmg into dist/
@@ -33,6 +33,29 @@ npm run dist:mac     # unsigned Apple Silicon .dmg into dist/
 
 The .dmg is ad-hoc signed, not notarized: on first open macOS blocks it. Right-click the app →
 Open, or allow it in System Settings → Privacy & Security.
+
+## Environments
+
+| | Development | Testing | Production |
+| --- | --- | --- | --- |
+| Command | `npm run dev` | `npm test`, `npm run typecheck` | `npm run build`, `npm run dist:mac` |
+| What runs | Vite dev server with hot reload for the interface; main process rebuilt on change (restart `npm run dev` after changing `src/main`) | Vitest, no Electron needed: the engine, stores, validators and menus are plain TypeScript | Bundled, minified app in `out/`; installer in `dist/` |
+| DevTools | Open on the interface | — | Off |
+| Data folder | The OS user-data folder for ORBIS (`~/Library/Application Support/ORBIS` on macOS) | A fresh temporary folder per test | Same as development |
+| Where it runs automatically | — | GitHub Actions on every push and pull request (`.github/workflows/ci.yml`): typecheck, tests, production build on Linux, macOS and Windows | — |
+
+To try a build without touching your real profile, pass a separate data folder:
+`npx electron out/main/index.js --user-data-dir=/tmp/orbis-test`.
+
+## Git
+
+- `master` is the development line; `main` mirrors it. Every finished feature is pushed to both.
+- One commit per finished, tested feature, with a message saying what changed for the user.
+- Before committing: `npm run typecheck && npm test`. CI runs the same.
+- Never commit `_to_delete/`, `out/`, `dist/` or `node_modules/` (all in `.gitignore`).
+- Documentation lives at the root: `PRODUCT.md` (who and what), `ROADMAP.md` (status of every
+  checklist item), `ARCHITECTURE.md`, `ENGINE.md`, `DATABASE.md`, `DESIGN.md`, `SECURITY.md`,
+  `IMPLEMENTATION_STATUS.md` (what was verified, and how).
 
 ## What to look at first
 
@@ -167,11 +190,15 @@ Stated plainly rather than left for you to discover:
 - **Back and Forward re-load the target URL** rather than using Chromium's own back-forward cache.
   This keeps our engine unambiguously the source of truth and avoids index divergence between our
   history and Chromium's, at the cost of instant restore and scroll position.
-- **Partial persistence.** Open tabs (with their full Back/Forward paths) and visit history survive a
-  restart. Workspaces, snapshots, bookmarks and downloads are designed (see
-  `ORBIS_PROJECT_CONTEXT.md`) but not built.
+- **Partial persistence.** Open tabs (with their full Back/Forward paths), visit history,
+  bookmarks and site permissions survive a restart. Workspaces, snapshots and downloads are not
+  built yet.
 - **Page titles** come from Chromium's `page-title-updated`; until it fires, the host name is shown.
-- **Nine of the ten signature features are not implemented.** This release is the foundation layer:
-  a real browser with a correct, observable history engine. The rest is documented backlog.
+- **Signature features:** Command Center and Tab Relationship Map are done; Visual History Map,
+  Session Time Machine and Browsing Insights are partly done; Workspaces, Tab Groups, Split View,
+  Focus Mode and the AI Research Assistant are not built. `ROADMAP.md` has the detail.
+- **No protected video.** Netflix, Disney+ and other DRM sites will not play: stock Electron has no
+  Widevine. See `ENGINE.md`.
+- **No Safe Browsing, extensions, password manager or sync.** See `ENGINE.md`.
 
 See `IMPLEMENTATION_STATUS.md` for exactly what is done, and `ARCHITECTURE.md` for the design.
