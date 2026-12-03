@@ -14,6 +14,7 @@ import type { BrowserState, LogRecord } from './types';
 export const CHANNELS = {
   // renderer -> main, expects a reply
   getState: 'orbis:get-state',
+  getHistory: 'orbis:get-history',
   navigate: 'orbis:navigate',
   back: 'orbis:back',
   forward: 'orbis:forward',

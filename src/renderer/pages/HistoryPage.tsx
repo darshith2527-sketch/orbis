@@ -1,16 +1,15 @@
 import { History as HistoryIcon, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BrowserState } from '../../shared/types';
-import { allEntries, domainOf, formatTime, groupByDay } from '../lib/derive';
+import { domainOf, formatTime, groupByDay } from '../lib/derive';
+import { useVisits } from '../lib/useVisits';
 import { EmptyState } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 
 /**
- * History across every tab, grouped by day.
- *
- * Shows what the engine recorded and nothing else. Note that this is not the
- * same as a tab's own path: a tab's forward branch discarded by a later visit
- * is gone from the engine entirely, so it cannot appear here either.
+ * Every visit ORBIS has recorded, grouped by day: open tabs, closed tabs and
+ * earlier sessions. Unlike a tab's own path, a page dropped from a forward
+ * branch by a later visit still appears here — it was visited.
  */
 export function HistoryPage({
   state,
@@ -20,7 +19,7 @@ export function HistoryPage({
   onOpen: (url: string) => void;
 }) {
   const [query, setQuery] = useState('');
-  const entries = useMemo(() => allEntries(state), [state]);
+  const entries = useVisits(state);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -35,7 +34,7 @@ export function HistoryPage({
   return (
     <PageShell
       title="History"
-      subtitle={`${entries.length} ${entries.length === 1 ? 'page' : 'pages'} across ${state.tabOrder.length} ${state.tabOrder.length === 1 ? 'tab' : 'tabs'}`}
+      subtitle={`${entries.length} ${entries.length === 1 ? 'visit' : 'visits'}, including closed tabs and earlier sessions`}
       toolbar={
         <div className="flex h-8 w-64 items-center gap-2 rounded-[var(--radius-control)] bg-raised px-2.5 ring-1 ring-line focus-within:ring-accent/60">
           <Search size={13} className="shrink-0 text-text-faint" aria-hidden />

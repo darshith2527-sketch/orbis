@@ -97,8 +97,26 @@ Verified live (quit through the app menu, relaunch): tabs, titles and markers re
 Back on a restored tab work; the background tab loads only on switch; the next new tab is `tab-3`
 (no id collision); validator passes; sidebar setting survives a restart.
 
-Not yet: history of **closed** tabs is still lost — the History page reads open tabs only. A
-separate visit-history store is the next persistence step. Bookmarks and downloads don't exist.
+## Persistence — visit history
+
+Every recorded visit is archived in `history.json` (userData): pages from closed tabs, pages dropped
+from a forward branch by a later visit, and earlier sessions. `src/main/persistence/history.ts`,
+9 tests in `history.test.ts`.
+
+- An archive, not a second history model: entries are copied from engine state by id and updated
+  when the engine changes them (a title arrives, a redirect rewrites the URL). Nothing feeds back
+  into navigation.
+- Newest 10,000 visits kept. Saved 1 s after a change and on close and quit; atomic write. An
+  unreadable file is set aside; a single malformed visit is dropped, not the whole file.
+- A fresh engine (first run, or a quarantined session file) starts its id counters above the
+  archive's, so a new `entry-1` can't overwrite an archived one.
+- History, Start (recent and most visited) and Insights read the archive merged with live tabs,
+  through a new `getHistory` IPC call. Archived visits whose tab is gone are labelled "Closed tab".
+
+Verified live: a page visited in a new tab, then the tab closed, stays on the History page and is
+still there after quitting and relaunching.
+
+Not yet: clearing history, bookmarks, downloads.
 
 ## UI redesign — implemented
 

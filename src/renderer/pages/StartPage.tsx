@@ -1,7 +1,8 @@
 import { ArrowUpRight, Compass, History, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BrowserState } from '../../shared/types';
-import { allEntries, domainCounts, formatTime } from '../lib/derive';
+import { domainCounts, formatTime } from '../lib/derive';
+import { useVisits } from '../lib/useVisits';
 import type { Destination } from '../lib/destinations';
 
 /**
@@ -22,7 +23,7 @@ export function StartPage({
   onGo: (d: Destination) => void;
 }) {
   const [value, setValue] = useState('');
-  const entries = useMemo(() => allEntries(state), [state]);
+  const entries = useVisits(state);
   const recent = entries.slice(0, 6);
   const frequent = useMemo(() => domainCounts(entries).slice(0, 6), [entries]);
 

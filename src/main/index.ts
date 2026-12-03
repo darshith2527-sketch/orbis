@@ -2,9 +2,10 @@ import { app, BaseWindow, ipcMain, shell, WebContentsView } from 'electron';
 import { join } from 'node:path';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
-import { activeTab, currentEntry } from './engine/state';
+import { activeTab, createInitialState, currentEntry } from './engine/state';
 import { ViewManager } from './browser/view-manager';
 import { SessionStore } from './persistence/session';
+import { HistoryStore, seedCounters } from './persistence/history';
 import {
   CHANNELS,
   isOptionalTabId,
@@ -37,6 +38,7 @@ let views: ViewManager | null = null;
 let engine: BrowserEngine | null = null;
 let lastRecord: LogRecord | null = null;
 let session: SessionStore | null = null;
+let history: HistoryStore | null = null;
 
 function payload(): StatePayload {
   return { state: engine!.getState(), lastRecord };
@@ -44,7 +46,10 @@ function payload(): StatePayload {
 
 function broadcast(): void {
   // Every state change passes through here, so this is the one place to save.
-  if (engine) session?.schedule(engine.getState());
+  if (engine) {
+    session?.schedule(engine.getState());
+    history?.record(engine.getState());
+  }
   chrome?.webContents.send(CHANNELS.stateChanged, payload());
 }
 
@@ -85,7 +90,10 @@ function createWindow(): void {
 
   // Restore the last session, or start fresh on a first run or an unreadable
   // file. Also runs when macOS reopens the window from the Dock.
-  engine = new BrowserEngine(systemClock, session?.load() ?? undefined);
+  // Counters start above every id in the visit archive, so a fresh session's
+  // first entry can't overwrite an archived one with the same id.
+  const restored = session?.load() ?? createInitialState(systemClock);
+  engine = new BrowserEngine(systemClock, history ? seedCounters(restored, history.maxSeqs()) : restored);
   views = new ViewManager({ window, engine, onStateChanged: syncAndBroadcast });
 
   // The chrome is ours; anything it tries to navigate to externally opens in
@@ -111,7 +119,10 @@ function createWindow(): void {
     syncAndBroadcast();
   });
 
-  window.on('close', () => session?.flush());
+  window.on('close', () => {
+    session?.flush();
+    history?.flush();
+  });
   window.on('closed', () => {
     views?.destroyAll();
     window = null;
@@ -126,6 +137,7 @@ function reply(ok: boolean, reason?: string): CommandReply {
 
 function registerIpc(): void {
   ipcMain.handle(CHANNELS.getState, () => payload());
+  ipcMain.handle(CHANNELS.getHistory, () => history?.list() ?? []);
 
   ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown) => {
     if (!isUrlInput(raw)) return reply(false, 'INVALID_URL');
@@ -237,6 +249,8 @@ if (!app.requestSingleInstanceLock()) {
 app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return;
   session = new SessionStore(join(app.getPath('userData'), 'session.json'));
+  history = new HistoryStore(join(app.getPath('userData'), 'history.json'));
+  history.load();
   registerIpc();
   createWindow();
 
@@ -245,7 +259,10 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('before-quit', () => session?.flush());
+app.on('before-quit', () => {
+  session?.flush();
+  history?.flush();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

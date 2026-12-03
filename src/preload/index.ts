@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CHANNELS, type CommandReply, type Rect, type StatePayload } from '../shared/ipc';
+import type { HistoryEntry } from '../shared/types';
 
 /**
  * The preload bridge.
@@ -13,6 +14,8 @@ import { CHANNELS, type CommandReply, type Rect, type StatePayload } from '../sh
 
 const api = {
   getState: (): Promise<StatePayload> => ipcRenderer.invoke(CHANNELS.getState),
+  /** Every saved visit, newest first, including closed tabs and past sessions. */
+  getHistory: (): Promise<HistoryEntry[]> => ipcRenderer.invoke(CHANNELS.getHistory),
   navigate: (url: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.navigate, url),
   back: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.back),
   forward: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.forward),

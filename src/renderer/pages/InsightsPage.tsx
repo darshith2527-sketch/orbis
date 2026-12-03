@@ -2,6 +2,7 @@ import { BarChart3 } from 'lucide-react';
 import { useMemo } from 'react';
 import type { BrowserState } from '../../shared/types';
 import { buildInsights } from '../lib/derive';
+import { useVisits } from '../lib/useVisits';
 import { EmptyState, Meter, Panel, Stat } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 
@@ -14,7 +15,8 @@ import { PageShell } from '../components/PageShell';
  * measurement. It is omitted and the omission is stated, rather than filled in.
  */
 export function InsightsPage({ state }: { state: BrowserState }) {
-  const i = useMemo(() => buildInsights(state), [state]);
+  const visits = useVisits(state);
+  const i = useMemo(() => buildInsights(state, visits), [state, visits]);
 
   if (i.totalPages === 0) {
     return (

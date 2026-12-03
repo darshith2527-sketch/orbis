@@ -26,6 +26,24 @@ export function allEntries(state: BrowserState): EntryWithTab[] {
   return out.sort((a, b) => b.visitedAt - a.visitedAt);
 }
 
+/** Label for a visit whose tab is no longer open. */
+export const CLOSED_TAB = 'Closed tab';
+
+/**
+ * The saved visit archive joined with the live engine state, newest first.
+ *
+ * Live entries win: they carry the freshest title even if the archive hasn't
+ * caught up. An archived visit is credited to an open tab only if that tab
+ * still holds it — tab ids repeat across restarts, so a matching id alone
+ * doesn't mean the same tab.
+ */
+export function mergeVisits(visits: HistoryEntry[], state: BrowserState): EntryWithTab[] {
+  const byId = new Map<string, EntryWithTab>();
+  for (const v of visits) byId.set(v.id, { ...v, tabTitle: CLOSED_TAB });
+  for (const e of allEntries(state)) byId.set(e.id, e);
+  return [...byId.values()].sort((a, b) => b.visitedAt - a.visitedAt);
+}
+
 export function domainOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
@@ -256,8 +274,10 @@ export interface Insights {
  * but not when it was left, so any "time spent" figure would be a guess dressed
  * as a measurement. It is omitted rather than estimated.
  */
-export function buildInsights(state: BrowserState): Insights {
-  const entries = allEntries(state);
+export function buildInsights(
+  state: BrowserState,
+  entries: HistoryEntry[] = allEntries(state),
+): Insights {
   const domains = domainCounts(entries);
 
   let busiest: { title: string; count: number } | null = null;
