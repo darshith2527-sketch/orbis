@@ -6,7 +6,6 @@ import {
   GitBranch,
   History,
   House,
-  Layers,
   Settings,
   Share2,
   Sparkles,
@@ -18,6 +17,7 @@ import type { BrowserState } from '../../shared/types';
 import type { Destination } from '../lib/destinations';
 import { OrbisLogo } from './Brand';
 import { IconButton } from './ui';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 /**
  * The left rail.
@@ -57,7 +57,6 @@ const LIVE: Item[] = [
 
 /** Destinations with no engine support yet. Shown, disabled, labelled. */
 const PLANNED: { label: string; icon: ReactNode }[] = [
-  { label: 'Workspaces', icon: <Layers size={ICON} /> },
   { label: 'Session Time Machine', icon: <Clock size={ICON} /> },
   { label: 'Split View', icon: <SquareSplitHorizontal size={ICON} /> },
   { label: 'Focus Mode', icon: <Timer size={ICON} /> },
@@ -65,8 +64,6 @@ const PLANNED: { label: string; icon: ReactNode }[] = [
 ];
 
 export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse }: Props) {
-  const tabs = state.tabOrder.length;
-
   return (
     <nav
       aria-label="ORBIS navigation"
@@ -147,44 +144,15 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
       </div>
 
       <div className="shrink-0 space-y-2 p-3">
-        {collapsed ? (
-          <div
-            className="mx-auto grid h-9 w-9 place-items-center rounded-row bg-fill ring-1 ring-line-soft"
-            title={`Personal workspace · ${tabs} ${tabs === 1 ? 'tab' : 'tabs'}`}
-          >
-            <span className="h-2 w-2 rounded-full bg-accent" />
-          </div>
-        ) : (
-          <div
-            className="relative overflow-hidden rounded-panel bg-fill px-4 pb-6 pt-3.5 ring-1 ring-line-soft"
-            title="One workspace today; switching between workspaces is coming soon"
-          >
-            <div className="flex items-center gap-2 text-base font-medium text-text">
-              <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_8px] shadow-accent/80" />
-              Personal Workspace
-            </div>
-            <div className="mt-1 pl-4 text-tiny text-text-dim">
-              {tabs} {tabs === 1 ? 'tab' : 'tabs'} · Active
-            </div>
-            <svg
-              className="absolute inset-x-0 bottom-0 h-7 w-full"
-              viewBox="0 0 200 28"
-              preserveAspectRatio="none"
-              aria-hidden
-            >
-              <path
-                d="M0 22 C40 8 70 26 110 14 C145 4 170 18 200 10 L200 28 L0 28Z"
-                fill="#7c3aed"
-                opacity="0.35"
-              />
-              <path
-                d="M0 26 C50 16 90 28 130 20 C160 14 185 22 200 18 L200 28 L0 28Z"
-                fill="#a78bfa"
-                opacity="0.25"
-              />
-            </svg>
-          </div>
-        )}
+        <WorkspaceSwitcher
+          state={state}
+          collapsed={collapsed}
+          onSwitched={(next) =>
+            onNavigate(
+              next.activeTabId && next.tabs[next.activeTabId]?.entries.length ? 'web' : 'start',
+            )
+          }
+        />
         <IconButton
           label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           size="sm"

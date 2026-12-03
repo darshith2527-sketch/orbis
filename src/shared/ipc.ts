@@ -5,7 +5,9 @@ import type {
   LogRecord,
   PermissionPrompt,
   SitePermissions,
+  WorkspaceColor,
 } from './types';
+import { WORKSPACE_COLORS } from './types';
 
 /**
  * The IPC contract, plus hand-written runtime validators.
@@ -41,6 +43,10 @@ export const CHANNELS = {
   switchTab: 'orbis:switch-tab',
   closeTab: 'orbis:close-tab',
   duplicateTab: 'orbis:duplicate-tab',
+  createWorkspace: 'orbis:create-workspace',
+  switchWorkspace: 'orbis:switch-workspace',
+  renameWorkspace: 'orbis:rename-workspace',
+  deleteWorkspace: 'orbis:delete-workspace',
   showTabMenu: 'orbis:show-tab-menu',
   setViewBounds: 'orbis:set-view-bounds',
   setViewSuppressed: 'orbis:set-view-suppressed',
@@ -55,7 +61,8 @@ export const CHANNELS = {
  * in the main process; the rest the interface carries out, since it also
  * decides which page is on screen.
  */
-export type TabMenuChoice = 'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | null;
+export type TabMenuChoice =
+  'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | `move:${string}` | null;
 
 export interface Rect {
   x: number;
@@ -97,8 +104,7 @@ export interface StatePayload {
 
 /** A command result the renderer can render without throwing. */
 export type CommandReply =
-  | { ok: true; payload: StatePayload }
-  | { ok: false; reason: string; payload: StatePayload };
+  { ok: true; payload: StatePayload } | { ok: false; reason: string; payload: StatePayload };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -108,6 +114,20 @@ const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number
 /** A tab id as this app generates them. Rejects path traversal, prototype keys, length abuse. */
 export function isTabId(v: unknown): v is string {
   return typeof v === 'string' && /^tab-\d{1,9}$/.test(v);
+}
+
+/** A workspace id as this app generates them. */
+export function isWorkspaceId(v: unknown): v is string {
+  return typeof v === 'string' && /^ws-\d{1,9}$/.test(v);
+}
+
+/** A workspace name as typed: the engine trims it and enforces the length. */
+export function isWorkspaceName(v: unknown): v is string {
+  return typeof v === 'string' && v.length <= 200;
+}
+
+export function isWorkspaceColor(v: unknown): v is WorkspaceColor {
+  return typeof v === 'string' && (WORKSPACE_COLORS as readonly string[]).includes(v);
 }
 
 export function isUrlInput(v: unknown): v is string {

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
 import { activeTab, createInitialState, currentEntry } from './engine/state';
+import { tabsIn } from './engine/tabs';
 import { popupMenu, ViewManager, WEB_PARTITION } from './browser/view-manager';
 import { tabMenuItems } from './browser/context-menu';
 import { browserUserAgent } from './browser/user-agent';
@@ -29,6 +30,9 @@ import {
   isTitle,
   isRect,
   isTabId,
+  isWorkspaceColor,
+  isWorkspaceId,
+  isWorkspaceName,
   isUrlInput,
   type BookmarksPayload,
   type CommandReply,
@@ -372,10 +376,69 @@ function registerIpc(): void {
     const page = tab.currentIndex >= 0 ? tab.entries[tab.currentIndex] : null;
     const choice = await popupMenu(
       window,
-      tabMenuItems({ hasPage: !!page, tabCount: state.tabOrder.length }),
+      tabMenuItems({
+        hasPage: !!page,
+        tabCount: tabsIn(state, tab.workspaceId).length,
+        otherWorkspaces: state.workspaceOrder
+          .filter((id) => id !== tab.workspaceId)
+          .map((id) => ({ id, name: state.workspaces[id].name })),
+      }),
     );
-    if (choice === 'copy-link' && page) clipboard.writeText(page.url);
+    if (choice === 'copy-link' && page) void clipboard.writeText(page.url);
+    if (choice?.startsWith('move:')) {
+      const workspaceId = choice.slice('move:'.length);
+      if (isWorkspaceId(workspaceId)) {
+        lastRecord = engine!.dispatch({ type: 'TAB_MOVED', tabId, workspaceId }).record;
+        syncAndBroadcast();
+      }
+      return null; // done here; nothing for the renderer to do
+    }
     return choice;
+  });
+
+  // Workspaces. Switching only changes which tab is active; each tab's view and
+  // history stay as they are, and showActive shows the right one.
+  ipcMain.handle(CHANNELS.createWorkspace, (_e, name: unknown, color: unknown) => {
+    if (!isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
+    if (color !== undefined && !isWorkspaceColor(color)) return reply(false, 'INVALID_NAME');
+    const { record } = engine!.dispatch({ type: 'WORKSPACE_CREATED', name, color });
+    lastRecord = record;
+    const id = record.detail?.tabId as string | undefined;
+    if (id) views!.ensureView(id);
+    syncAndBroadcast();
+    return reply(record.outcome === 'OK', record.reason);
+  });
+
+  ipcMain.handle(CHANNELS.switchWorkspace, (_e, workspaceId: unknown) => {
+    if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
+    const { record } = engine!.dispatch({ type: 'WORKSPACE_SWITCHED', workspaceId });
+    lastRecord = record;
+    syncAndBroadcast();
+    return reply(record.outcome === 'OK', record.reason);
+  });
+
+  ipcMain.handle(
+    CHANNELS.renameWorkspace,
+    (_e, workspaceId: unknown, name: unknown, color: unknown) => {
+      if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
+      if (name !== undefined && !isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
+      if (color !== undefined && !isWorkspaceColor(color)) return reply(false, 'INVALID_NAME');
+      const { record } = engine!.dispatch({ type: 'WORKSPACE_RENAMED', workspaceId, name, color });
+      lastRecord = record;
+      syncAndBroadcast();
+      return reply(record.outcome === 'OK', record.reason);
+    },
+  );
+
+  ipcMain.handle(CHANNELS.deleteWorkspace, (_e, workspaceId: unknown) => {
+    if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
+    const { record } = engine!.dispatch({ type: 'WORKSPACE_DELETED', workspaceId });
+    lastRecord = record;
+    for (const id of (record.detail?.closedTabIds as string[] | undefined) ?? []) {
+      views!.destroyView(id);
+    }
+    syncAndBroadcast();
+    return reply(record.outcome === 'OK', record.reason);
   });
 
   // Internal ORBIS pages need the native webpage view out of the way; it

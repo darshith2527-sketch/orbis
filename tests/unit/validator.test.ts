@@ -8,8 +8,22 @@ function base(): BrowserState {
   const s = createInitialState(fakeClock());
   const id = s.activeTabId!;
   s.tabs[id].entries = [
-    { id: 'e1', tabId: id, url: 'https://a.com/', title: 'a.com', visitedAt: 1, navigationType: 'address-bar' },
-    { id: 'e2', tabId: id, url: 'https://b.com/', title: 'b.com', visitedAt: 2, navigationType: 'address-bar' },
+    {
+      id: 'e1',
+      tabId: id,
+      url: 'https://a.com/',
+      title: 'a.com',
+      visitedAt: 1,
+      navigationType: 'address-bar',
+    },
+    {
+      id: 'e2',
+      tabId: id,
+      url: 'https://b.com/',
+      title: 'b.com',
+      visitedAt: 2,
+      navigationType: 'address-bar',
+    },
   ];
   s.tabs[id].currentIndex = 1;
   s.tabs[id].title = 'b.com';
@@ -23,7 +37,7 @@ describe('the validator catches states the UI cannot produce', () => {
     const r = validate(base());
     expect(r.ok).toBe(true);
     expect(r.failures).toEqual([]);
-    expect(r.checked).toBe(10);
+    expect(r.checked).toBe(11);
   });
 
   it('I1 — a tab stored under the wrong key', () => {
@@ -55,7 +69,13 @@ describe('the validator catches states the UI cannot produce', () => {
 
   it('I3 — a tab missing from tabOrder', () => {
     const s = base();
-    s.tabs['tab-9'] = { ...s.tabs[s.activeTabId!], id: 'tab-9', entries: [], currentIndex: -1, title: 'New Tab' };
+    s.tabs['tab-9'] = {
+      ...s.tabs[s.activeTabId!],
+      id: 'tab-9',
+      entries: [],
+      currentIndex: -1,
+      title: 'New Tab',
+    };
     expect(ids(s)).toContain('I3');
   });
 
@@ -111,7 +131,14 @@ describe('transitional invariants', () => {
     const prev = base();
     const next = structuredClone(prev);
     const t = next.tabs[next.activeTabId!];
-    t.entries.push({ id: 'e3', tabId: t.id, url: 'https://c.com/', title: 'c.com', visitedAt: 3, navigationType: 'address-bar' });
+    t.entries.push({
+      id: 'e3',
+      tabId: t.id,
+      url: 'https://c.com/',
+      title: 'c.com',
+      visitedAt: 3,
+      navigationType: 'address-bar',
+    });
     // The bug: appended but did not move the marker.
     const r = validate(next, { previous: prev, action: 'NAVIGATED' });
     expect(r.failures.map((f) => f.id)).toContain('I7');
@@ -131,8 +158,22 @@ describe('transitional invariants', () => {
   it('I9 — an action that altered an unrelated tab', () => {
     const prev = base();
     prev.tabs['tab-2'] = {
-      id: 'tab-2', title: 'x.com', createdAt: 1, isLoading: false, currentIndex: 0,
-      entries: [{ id: 'x1', tabId: 'tab-2', url: 'https://x.com/', title: 'x.com', visitedAt: 1, navigationType: 'address-bar' }],
+      id: 'tab-2',
+      title: 'x.com',
+      createdAt: 1,
+      isLoading: false,
+      currentIndex: 0,
+      workspaceId: 'ws-1',
+      entries: [
+        {
+          id: 'x1',
+          tabId: 'tab-2',
+          url: 'https://x.com/',
+          title: 'x.com',
+          visitedAt: 1,
+          navigationType: 'address-bar',
+        },
+      ],
     };
     prev.tabOrder.push('tab-2');
 

@@ -19,6 +19,7 @@ import { dailyVisits, domainOf, recentSites, type DayCount } from '../lib/derive
 import type { Destination } from '../lib/destinations';
 import { useVisits } from '../lib/useVisits';
 import { OrbisLogo, SiteIcon } from '../components/Brand';
+import { WS_DOT } from '../components/WorkspaceSwitcher';
 
 /**
  * The start page.
@@ -65,8 +66,11 @@ export function StartPage({
       <HeroBackdrop />
 
       <div className="absolute right-6 top-5 z-10 flex items-center gap-2 rounded-full bg-fill px-3.5 py-1.5 text-small text-text ring-1 ring-line backdrop-blur-md">
-        <span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px] shadow-ok/70" aria-hidden />
-        Personal
+        <span
+          className={`h-2 w-2 rounded-full ${WS_DOT[state.workspaces[state.activeWorkspaceId]?.color ?? 'violet']}`}
+          aria-hidden
+        />
+        {state.workspaces[state.activeWorkspaceId]?.name}
       </div>
 
       <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-8 pb-10 pt-[clamp(48px,9vh,96px)]">

@@ -1,7 +1,12 @@
 import type { BrowserState, StateSummary, Tab } from '../../shared/types';
 import type { Clock } from './clock';
 
-export function createTab(id: string, createdAt: number, openerTabId?: string): Tab {
+export function createTab(
+  id: string,
+  createdAt: number,
+  openerTabId: string | undefined,
+  workspaceId: string,
+): Tab {
   return {
     id,
     title: 'New Tab',
@@ -9,18 +14,34 @@ export function createTab(id: string, createdAt: number, openerTabId?: string): 
     currentIndex: -1,
     isLoading: false,
     openerTabId,
+    workspaceId,
     createdAt,
   };
 }
 
 /** A fresh state with one default tab, so the zero-tab state never exists. */
+/** The workspace every profile starts with, and the one older sessions migrate into. */
+export const DEFAULT_WORKSPACE_ID = 'ws-1';
+
 export function createInitialState(clock: Clock): BrowserState {
   const id = 'tab-1';
   const now = clock.now();
   return {
-    tabs: { [id]: createTab(id, now) },
+    tabs: { [id]: createTab(id, now, undefined, DEFAULT_WORKSPACE_ID) },
     tabOrder: [id],
     activeTabId: id,
+    workspaces: {
+      [DEFAULT_WORKSPACE_ID]: {
+        id: DEFAULT_WORKSPACE_ID,
+        name: 'Personal',
+        color: 'violet',
+        lastActiveTabId: id,
+        createdAt: now,
+      },
+    },
+    workspaceOrder: [DEFAULT_WORKSPACE_ID],
+    activeWorkspaceId: DEFAULT_WORKSPACE_ID,
+    nextWorkspaceSeq: 2,
     relationships: [],
     log: [],
     nextTabSeq: 2,

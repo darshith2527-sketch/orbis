@@ -25,8 +25,7 @@ export type PageMenuAction =
   | 'reload';
 
 export type MenuItemOf<A extends string> =
-  | { action: A; label: string; enabled: boolean }
-  | 'separator';
+  { action: A; label: string; enabled: boolean } | 'separator';
 export type PageMenuItem = MenuItemOf<PageMenuAction>;
 
 /** The parts of Electron's context-menu params the menu looks at. */
@@ -121,12 +120,16 @@ export function pageMenuItems(p: PageMenuInput): PageMenuItem[] {
   return groups.flatMap((g, i) => (i === 0 ? g : ['separator' as const, ...g]));
 }
 
-export type TabMenuAction = 'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others';
+export type TabMenuAction =
+  'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | `move:${string}`;
 
 /** The right-click menu on a tab in the tab strip. */
 export function tabMenuItems(t: {
   hasPage: boolean;
+  /** Tabs in this tab's workspace. */
   tabCount: number;
+  /** Workspaces the tab could move to: every one except its own. */
+  otherWorkspaces?: { id: string; name: string }[];
 }): MenuItemOf<TabMenuAction>[] {
   const items: MenuItemOf<TabMenuAction>[] = [];
   if (t.hasPage) {
@@ -142,5 +145,13 @@ export function tabMenuItems(t: {
     label: 'Close Other Tabs',
     enabled: t.tabCount > 1,
   });
+  // A workspace keeps at least one tab, so its last tab can't be moved out.
+  const others = t.otherWorkspaces ?? [];
+  if (others.length > 0) {
+    items.push('separator');
+    for (const ws of others) {
+      items.push({ action: `move:${ws.id}`, label: `Move to ${ws.name}`, enabled: t.tabCount > 1 });
+    }
+  }
   return items;
 }

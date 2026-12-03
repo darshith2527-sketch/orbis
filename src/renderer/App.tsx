@@ -11,6 +11,7 @@ import { StartPage } from './pages/StartPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { BookmarksPage } from './pages/BookmarksPage';
 import { useMediaQuery } from './lib/useMediaQuery';
+import { workspaceTabs } from './lib/derive';
 import { replayFor } from '../shared/shortcuts';
 import { useBookmarks } from './lib/useBookmarks';
 import { CommandCenter } from './components/CommandCenter';
@@ -150,7 +151,8 @@ export function App() {
   // focuses.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const order = state?.tabOrder ?? [];
+      // Shortcuts move between the tabs on screen: the active workspace's.
+      const order = state ? workspaceTabs(state) : [];
       const openTab = (id: string | undefined) => {
         if (!id) return;
         void run(() => window.orbis.switchTab(id));
@@ -273,8 +275,11 @@ export function App() {
         void run(() => window.orbis.closeTab(tabId));
         return;
       case 'close-others':
+        // Other tabs in the same workspace; other workspaces are left alone.
         for (const id of state.tabOrder) {
-          if (id !== tabId) await run(() => window.orbis.closeTab(id));
+          if (id === tabId || state.tabs[id]?.workspaceId !== state.tabs[tabId]?.workspaceId)
+            continue;
+          await run(() => window.orbis.closeTab(id));
         }
         void run(() => window.orbis.switchTab(tabId));
         return;

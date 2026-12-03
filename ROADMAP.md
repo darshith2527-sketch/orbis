@@ -73,7 +73,7 @@ Last updated: 2026-12-04 (Phase 3: one design system across every screen)
 | | Feature | Notes |
 | --- | --- | --- |
 | 🟡 | 1. Visual History Map | Graph of the tab's path; opens a page on click. No zoom or pan yet |
-| ⬜ | 2. Workspaces | |
+| ✅ | 2. Workspaces | Named, coloured sets of tabs; create, switch, rename, recolour, delete; move a tab from its right-click menu. Each keeps its own tabs and last-used tab. Engine invariant I11; saved across restarts. Verified in the running app |
 | ⬜ | 3. Smart Tab Groups | |
 | ✅ | 4. Universal Command Center (⌘K) | Searches open tabs, bookmarks, history, ORBIS pages and actions; opens typed addresses and web searches; keyboard-first. Verified with real key presses |
 | 🟡 | 5. Session Time Machine | Restores the last session only; no browsable snapshots |
@@ -92,7 +92,7 @@ delete, saved across restarts. Verified in the running app.
 | --- | --- | --- |
 | ✅ | Browser history | `history.json` |
 | ✅ | Bookmarks | `bookmarks.json` |
-| ⬜ | Workspace configurations | Needs Workspaces |
+| ✅ | Workspace configurations | In `session.json` (snapshot version 2); version-1 files migrate into one "Personal" workspace |
 | ⬜ | Tab group configurations | Needs Tab Groups |
 | 🟡 | Session snapshots | Latest session only |
 | ✅ | Restore the previous session | |
@@ -221,7 +221,7 @@ See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 
 ## Build order from here
 
-1. Workspaces, then Tab Groups
+1. Tab Groups
 2. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
 3. App icon; Linux and Windows installers (CI already builds the app on all three)
 4. Update notice (unsigned macOS) and auto-update on Windows and Linux

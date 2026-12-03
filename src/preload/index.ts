@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { ShortcutKey } from '../shared/shortcuts';
-import type { PermissionPrompt, SitePermissions } from '../shared/types';
+import type { PermissionPrompt, SitePermissions, WorkspaceColor } from '../shared/types';
 import {
   CHANNELS,
   type BookmarksPayload,
@@ -68,6 +68,18 @@ const api = {
   closeTab: (tabId: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.closeTab, tabId),
   duplicateTab: (tabId: string): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.duplicateTab, tabId),
+  createWorkspace: (name: string, color?: WorkspaceColor): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.createWorkspace, name, color),
+  switchWorkspace: (workspaceId: string): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.switchWorkspace, workspaceId),
+  renameWorkspace: (
+    workspaceId: string,
+    name?: string,
+    color?: WorkspaceColor,
+  ): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.renameWorkspace, workspaceId, name, color),
+  deleteWorkspace: (workspaceId: string): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.deleteWorkspace, workspaceId),
   showTabMenu: (tabId: string): Promise<TabMenuChoice> =>
     ipcRenderer.invoke(CHANNELS.showTabMenu, tabId),
   setViewBounds: (rect: Rect): Promise<CommandReply> =>

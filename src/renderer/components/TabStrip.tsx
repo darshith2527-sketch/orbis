@@ -1,5 +1,6 @@
 import { Globe, Plus, X } from 'lucide-react';
 import type { BrowserState } from '../../shared/types';
+import { workspaceTabs } from '../lib/derive';
 import { IconButton } from './ui';
 
 /**
@@ -31,7 +32,8 @@ export function TabStrip({
   onNew,
   clearTrafficLights = false,
 }: Props) {
-  const onlyOne = state.tabOrder.length === 1;
+  const shown = workspaceTabs(state);
+  const onlyOne = shown.length === 1;
 
   return (
     <div
@@ -43,7 +45,7 @@ export function TabStrip({
         clearTrafficLights ? 'pl-[30px]' : '',
       ].join(' ')}
     >
-      {state.tabOrder.map((id) => {
+      {shown.map((id) => {
         const tab = state.tabs[id];
         if (!tab) return null;
         const active = state.activeTabId === id;

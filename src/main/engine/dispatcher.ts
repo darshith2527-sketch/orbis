@@ -5,6 +5,7 @@ import type {
   HistoryEntry,
   LogRecord,
   NavigationType,
+  WorkspaceColor,
   ReasonCode,
 } from '../../shared/types';
 import { systemClock, type Clock } from './clock';
@@ -13,6 +14,7 @@ import { validate } from './validator';
 import { IntentRegistry } from './intents';
 import * as nav from './navigation';
 import * as tabsOps from './tabs';
+import * as wsOps from './workspaces';
 
 /**
  * The dispatcher: the only way state changes.
@@ -36,6 +38,11 @@ export type Action =
   | { type: 'TAB_SWITCHED'; tabId: string }
   | { type: 'TAB_CLOSED'; tabId: string }
   | { type: 'TAB_DUPLICATED'; tabId: string }
+  | { type: 'WORKSPACE_CREATED'; name: string; color?: WorkspaceColor }
+  | { type: 'WORKSPACE_SWITCHED'; workspaceId: string }
+  | { type: 'WORKSPACE_RENAMED'; workspaceId: string; name?: string; color?: WorkspaceColor }
+  | { type: 'WORKSPACE_DELETED'; workspaceId: string }
+  | { type: 'TAB_MOVED'; tabId: string; workspaceId: string }
   | {
       type: 'NAVIGATION_ABORTED';
       tabId: string;
@@ -66,9 +73,11 @@ function actedTabOf(state: BrowserState, action: Action): string | null {
     case 'TITLE_UPDATED':
     case 'LOAD_STOPPED':
     case 'NAVIGATION_ABORTED':
+    case 'TAB_MOVED':
       return action.tabId;
     case 'TAB_CREATED':
     case 'TAB_DUPLICATED':
+    case 'WORKSPACE_CREATED':
       return null;
     default:
       return state.activeTabId;
@@ -117,7 +126,10 @@ export class BrowserEngine {
       previous: before,
       action: logName(action),
       actedTabId:
-        result.ok && (action.type === 'TAB_CREATED' || action.type === 'TAB_DUPLICATED')
+        result.ok &&
+        (action.type === 'TAB_CREATED' ||
+          action.type === 'TAB_DUPLICATED' ||
+          action.type === 'WORKSPACE_CREATED')
           ? ((result.detail?.tabId as string | undefined) ?? null)
           : actedTabId,
     });
@@ -157,6 +169,9 @@ export class BrowserEngine {
 
     if (action.type === 'TAB_CLOSED' && outcome === 'OK') {
       this.intents.clearTab(action.tabId);
+    }
+    if (action.type === 'WORKSPACE_DELETED' && outcome === 'OK') {
+      for (const id of (record.detail?.closedTabIds as string[]) ?? []) this.intents.clearTab(id);
     }
 
     return { state: committed, record };
@@ -198,6 +213,16 @@ export class BrowserEngine {
         return tabsOps.switchTab(state, { tabId: action.tabId });
       case 'TAB_CLOSED':
         return tabsOps.closeTab(state, { tabId: action.tabId });
+      case 'WORKSPACE_CREATED':
+        return wsOps.createWorkspace(state, { name: action.name, color: action.color }, this.clock);
+      case 'WORKSPACE_SWITCHED':
+        return wsOps.switchWorkspace(state, { workspaceId: action.workspaceId });
+      case 'WORKSPACE_RENAMED':
+        return wsOps.renameWorkspace(state, action);
+      case 'WORKSPACE_DELETED':
+        return wsOps.deleteWorkspace(state, { workspaceId: action.workspaceId });
+      case 'TAB_MOVED':
+        return wsOps.moveTab(state, { tabId: action.tabId, workspaceId: action.workspaceId });
     }
   }
 }

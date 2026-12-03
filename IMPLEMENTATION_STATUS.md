@@ -378,3 +378,33 @@ sidebar (the mockup's look). What was wrong, and what changed:
 Verified live (Electron under Xvfb, real key presses through `xdotool`): every new shortcut from
 inside a page, Confirm's focus and Esc, the compact layout at 900×600, the Command Center's
 entrance. 272 automated tests pass (shortcut mapping and navigation labels added); type-check clean.
+
+## Workspaces — 2026-12-04
+
+Engine: every tab belongs to a workspace (`Tab.workspaceId`); state adds `workspaces`,
+`workspaceOrder`, `activeWorkspaceId`. New actions `WORKSPACE_CREATED`, `WORKSPACE_SWITCHED`,
+`WORKSPACE_RENAMED`, `WORKSPACE_DELETED`, `TAB_MOVED`, all in `src/main/engine/workspaces.ts`. None
+touch a tab's entries or marker. New invariant **I11**: at least one workspace, every tab in an
+existing workspace, every workspace non-empty with a `lastActiveTabId` of its own, the active tab
+in the active workspace. Rules: a new workspace gets one empty tab; a tab opened from another
+stays with its opener's workspace; a workspace's last tab can't be closed or moved out; deleting a
+workspace closes its tabs (refused for the last workspace); moving the active tab away leaves you
+in your workspace on its neighbour. 16 new tests (288 total).
+
+Persistence: session snapshot version 2. A version-1 file migrates: every tab into "Personal",
+remembering the active tab.
+
+Interface: the sidebar's static "Personal Workspace" card is replaced by a real switcher (one row
+per workspace with colour, name and tab count; hover for rename/recolour and delete with an
+in-place confirm; + to create). Collapsed, a coloured dot per workspace. The tab strip, keyboard
+tab shortcuts and "Close other tabs" act on the active workspace only. The tab menu gains "Move to
+{workspace}". The Start page badge shows the active workspace.
+
+Verified in the running app (macOS, built app on a separate profile, driven over the DevTools
+port): created "Thesis" from the sidebar → active, with its own empty tab, Start page shown, badge
+reads "Thesis"; quit and relaunched → both workspaces and the active one restored; switched to
+Personal → its tab; renamed Thesis to "Research" and recoloured green; loaded example.com in
+Personal, switched to Research (Start page) and back (web view of example.com); deleted Research
+via the confirm → its tab closed, one workspace left, no delete button offered on it; collapsed
+sidebar shows one dot per workspace. Every action passed all 11 invariants. Not verified live: the
+native "Move to" menu item (native menus can't be driven over the DevTools port; covered by tests).

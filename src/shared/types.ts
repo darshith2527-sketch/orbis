@@ -12,13 +12,13 @@
  * origin, not just its URL.
  */
 export type NavigationType =
-  | 'address-bar'    // user typed a URL and submitted
-  | 'link'           // user clicked a link inside the page
-  | 'redirect'       // server or client redirected an in-flight navigation
-  | 'reload'         // page reloaded, same entry
-  | 'history'        // caused by our own Back/Forward
-  | 'same-document'  // hash change or history.pushState within one document
-  | 'restore';       // rehydrated from a session snapshot
+  | 'address-bar' // user typed a URL and submitted
+  | 'link' // user clicked a link inside the page
+  | 'redirect' // server or client redirected an in-flight navigation
+  | 'reload' // page reloaded, same entry
+  | 'history' // caused by our own Back/Forward
+  | 'same-document' // hash change or history.pushState within one document
+  | 'restore'; // rehydrated from a session snapshot
 
 /** A feature a website has to ask for. */
 export type PermissionKind = 'camera' | 'microphone' | 'location' | 'notifications';
@@ -79,6 +79,8 @@ export interface Tab {
   loadError?: LoadError | null;
   /** The tab this one was opened from. Feeds the Tab Relationship Map. */
   openerTabId?: string;
+  /** The workspace this tab belongs to. Every tab is in exactly one. */
+  workspaceId: string;
   createdAt: number;
 }
 
@@ -109,7 +111,12 @@ export type ActionType =
   | 'TAB_DUPLICATED'
   | 'NAVIGATION_ABORTED'
   | 'TITLE_UPDATED'
-  | 'LOAD_STOPPED';
+  | 'LOAD_STOPPED'
+  | 'WORKSPACE_CREATED'
+  | 'WORKSPACE_SWITCHED'
+  | 'WORKSPACE_RENAMED'
+  | 'WORKSPACE_DELETED'
+  | 'TAB_MOVED';
 
 export type Outcome = 'OK' | 'REFUSED' | 'ROLLED_BACK';
 
@@ -142,11 +149,13 @@ export type ReasonCode =
   | 'NO_SUCH_TAB'
   | 'NO_ACTIVE_TAB'
   | 'EMPTY_TAB'
-  | 'CANNOT_CLOSE_LAST_TAB';
+  | 'CANNOT_CLOSE_LAST_TAB'
+  | 'NO_SUCH_WORKSPACE'
+  | 'CANNOT_DELETE_LAST_WORKSPACE'
+  | 'INVALID_NAME';
 
 export type InvariantId =
-  | 'I1' | 'I2' | 'I3' | 'I4' | 'I5'
-  | 'I6' | 'I7' | 'I8' | 'I9' | 'I10';
+  'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'I8' | 'I9' | 'I10' | 'I11';
 
 export interface InvariantFailure {
   id: InvariantId;
@@ -160,11 +169,41 @@ export interface ValidationResult {
 }
 
 /** The whole application-owned browser state. Plain JSON, deliberately. */
+/** The colours a workspace can take. Each maps to a `ws-*` design token. */
+export type WorkspaceColor = 'violet' | 'blue' | 'green' | 'amber' | 'rose';
+export const WORKSPACE_COLORS: readonly WorkspaceColor[] = [
+  'violet',
+  'blue',
+  'green',
+  'amber',
+  'rose',
+];
+
+/**
+ * A named set of tabs, such as one per project or course. Only the active
+ * workspace's tabs are shown; the others keep their tabs, and each tab keeps its
+ * own history, untouched until the user switches back.
+ */
+export interface Workspace {
+  id: string;
+  name: string;
+  color: WorkspaceColor;
+  /** The tab to return to when this workspace is switched back to. */
+  lastActiveTabId: string;
+  createdAt: number;
+}
+
 export interface BrowserState {
   tabs: Record<string, Tab>;
-  /** Left-to-right order in the tab strip. */
+  /** Left-to-right order of every tab; the strip shows the active workspace's, in this order. */
   tabOrder: string[];
+  /** The active tab. Always in the active workspace. */
   activeTabId: string | null;
+  workspaces: Record<string, Workspace>;
+  /** Order in the sidebar. */
+  workspaceOrder: string[];
+  activeWorkspaceId: string;
+  nextWorkspaceSeq: number;
   relationships: TabRelationship[];
   log: LogRecord[];
   nextTabSeq: number;

@@ -50,6 +50,11 @@ export function mergeVisits(
   return [...byId.values()].sort((a, b) => b.visitedAt - a.visitedAt);
 }
 
+/** The tabs the strip shows: the active workspace's, in strip order. */
+export function workspaceTabs(state: BrowserState): string[] {
+  return state.tabOrder.filter((id) => state.tabs[id]?.workspaceId === state.activeWorkspaceId);
+}
+
 export function domainOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');

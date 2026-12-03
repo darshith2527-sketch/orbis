@@ -44,6 +44,13 @@
   --color-warn: #e5a84b;
   --color-danger: #f2626b;
 
+  /* --- workspace colours: one per workspace, told apart at a glance --- */
+  --color-ws-violet: #8b5cf6;
+  --color-ws-blue: #4b9dff;
+  --color-ws-green: #3ec98a;
+  --color-ws-amber: #e5a84b;
+  --color-ws-rose: #f472b6;
+
   /* --- type scale: every size in the interface is one of these --- */
   --text-micro: 10px;
   --text-tiny: 11px;

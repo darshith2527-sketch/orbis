@@ -13,12 +13,12 @@ import { activeTab, currentEntry } from './state';
  * corrupt states the UI cannot produce. It reports; it never repairs. A
  * self-healing validator hides exactly the bugs it exists to reveal.
  *
- * I1-I6 and I10 are checkable from a single state. I7-I9 compare the state
+ * I1-I6, I10 and I11 are checkable from a single state. I7-I9 compare the state
  * before and after one action, so they are skipped when no previous state is
  * supplied (at boot, for instance).
  */
 
-export const INVARIANT_COUNT = 10;
+export const INVARIANT_COUNT = 11;
 
 export interface TransitionContext {
   previous?: BrowserState;
@@ -107,6 +107,49 @@ export function validate(state: BrowserState, ctx: TransitionContext = {}): Vali
     }
   }
 
+  // I11 — workspaces are consistent: the order and the map hold the same ids,
+  // the active workspace exists, every tab is in a workspace that exists, every
+  // workspace holds at least one tab and remembers one of its own, and the
+  // active tab is in the active workspace.
+  const wsMap = state.workspaces ?? {};
+  const wsOrder = state.workspaceOrder ?? [];
+  const wsKeys = Object.keys(wsMap);
+  if (wsKeys.length < 1) fail('I11', 'no workspaces exist');
+  if (
+    new Set(wsOrder).size !== wsOrder.length ||
+    wsOrder.length !== wsKeys.length ||
+    wsOrder.some((id) => !wsMap[id])
+  ) {
+    fail('I11', `workspaceOrder [${wsOrder.join(', ')}] does not match the workspaces map`);
+  }
+  if (!wsMap[state.activeWorkspaceId]) {
+    fail('I11', `active workspace ${state.activeWorkspaceId} does not exist`);
+  }
+  const tabCount: Record<string, number> = {};
+  for (const tab of Object.values(state.tabs)) {
+    if (!wsMap[tab.workspaceId])
+      fail('I11', `tab ${tab.id} is in unknown workspace ${tab.workspaceId}`);
+    else tabCount[tab.workspaceId] = (tabCount[tab.workspaceId] ?? 0) + 1;
+  }
+  for (const [key, ws] of Object.entries(wsMap)) {
+    if (ws.id !== key) fail('I11', `workspace ${ws.id} is stored under key ${key}`);
+    if (!tabCount[ws.id]) fail('I11', `workspace ${ws.id} has no tabs`);
+    const remembered = state.tabs[ws.lastActiveTabId];
+    if (!remembered || remembered.workspaceId !== ws.id) {
+      fail(
+        'I11',
+        `workspace ${ws.id} remembers tab ${ws.lastActiveTabId}, which is not one of its tabs`,
+      );
+    }
+  }
+  const active = state.activeTabId ? state.tabs[state.activeTabId] : null;
+  if (active && active.workspaceId !== state.activeWorkspaceId) {
+    fail(
+      'I11',
+      `active tab ${active.id} is in ${active.workspaceId}, not the active workspace ${state.activeWorkspaceId}`,
+    );
+  }
+
   // --- transitional invariants ---
   const prev = ctx.previous;
   if (prev) {
@@ -125,7 +168,14 @@ export function validate(state: BrowserState, ctx: TransitionContext = {}): Vali
     }
 
     // I8 — Back, Forward, switch and close never change any path's length.
-    if (action === 'BACK' || action === 'FORWARD' || action === 'TAB_SWITCHED') {
+    if (
+      action === 'BACK' ||
+      action === 'FORWARD' ||
+      action === 'TAB_SWITCHED' ||
+      action === 'WORKSPACE_SWITCHED' ||
+      action === 'WORKSPACE_RENAMED' ||
+      action === 'TAB_MOVED'
+    ) {
       for (const tab of Object.values(state.tabs)) {
         const before = prev.tabs[tab.id];
         if (before && before.entries.length !== tab.entries.length) {
