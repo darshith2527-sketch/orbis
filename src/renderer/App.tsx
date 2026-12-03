@@ -13,7 +13,12 @@ import { VisualHistoryPage } from './pages/VisualHistoryPage';
 import { TabMapPage } from './pages/TabMapPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { isInternal, type Destination } from './lib/destinations';
+import {
+  canBackToStart,
+  canForwardFromStart,
+  isInternal,
+  type Destination,
+} from './lib/destinations';
 
 /**
  * The only stateful component.
@@ -73,6 +78,26 @@ export function App() {
     return state.tabs[state.activeTabId] ?? null;
   }, [state]);
 
+  // Back and Forward step between a tab's first page and the Start page it was
+  // opened from. That step is interface-only: the engine's history is unchanged.
+  const goBack = useCallback(() => {
+    if (canBackToStart(activeTab, destination)) {
+      setDestination('start');
+      return;
+    }
+    void run(() => window.orbis.back());
+    setDestination('web');
+  }, [activeTab, destination, run]);
+
+  const goForward = useCallback(() => {
+    if (canForwardFromStart(activeTab, destination)) {
+      setDestination('web');
+      return;
+    }
+    void run(() => window.orbis.forward());
+    setDestination('web');
+  }, [activeTab, destination, run]);
+
   // The webpage is a native view, so it cannot be covered by DOM. Showing an
   // internal page means explicitly telling the main process to hide it. A failed
   // load leaves that view blank, so it is hidden then too, uncovering the error
@@ -101,15 +126,15 @@ export function App() {
         void run(() => window.orbis.reload());
       } else if (key === '[') {
         e.preventDefault();
-        void run(() => window.orbis.back());
+        goBack();
       } else if (key === ']') {
         e.preventDefault();
-        void run(() => window.orbis.forward());
+        goForward();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [run, state?.activeTabId]);
+  }, [run, state?.activeTabId, goBack, goForward]);
 
   if (!state) {
     return (
@@ -119,11 +144,13 @@ export function App() {
     );
   }
 
-  const canBack = !!activeTab && activeTab.currentIndex > 0;
+  const canBack =
+    (!!activeTab && activeTab.currentIndex > 0) || canBackToStart(activeTab, destination);
   const canForward =
-    !!activeTab &&
-    activeTab.currentIndex >= 0 &&
-    activeTab.currentIndex < activeTab.entries.length - 1;
+    (!!activeTab &&
+      activeTab.currentIndex >= 0 &&
+      activeTab.currentIndex < activeTab.entries.length - 1) ||
+    canForwardFromStart(activeTab, destination);
   const current =
     activeTab && activeTab.currentIndex >= 0 ? activeTab.entries[activeTab.currentIndex] : null;
 
@@ -162,14 +189,8 @@ export function App() {
               loadFailed={!!loadError}
               error={error}
               showingInternalPage={isInternal(destination)}
-              onBack={() => {
-                void run(() => window.orbis.back());
-                setDestination('web');
-              }}
-              onForward={() => {
-                void run(() => window.orbis.forward());
-                setDestination('web');
-              }}
+              onBack={goBack}
+              onForward={goForward}
               onReload={() => void run(() => window.orbis.reload())}
               onStop={() => void run(() => window.orbis.stop())}
               onNavigate={(url) => void navigate(url)}
