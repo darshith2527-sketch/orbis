@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { Compass, WifiOff } from 'lucide-react';
+import { Compass, Frown, WifiOff } from 'lucide-react';
 import type { LoadError } from '../../shared/types';
+import { CRASH_CODE_PREFIX } from '../../shared/ipc';
 import { Button } from './ui';
 
 /**
@@ -89,6 +90,9 @@ function LoadErrorPanel({
   onRetry: () => void;
   onNavigate: (url: string) => void;
 }) {
+  if (error.code?.startsWith(CRASH_CODE_PREFIX)) {
+    return <CrashedPanel error={error} onReload={onRetry} />;
+  }
   let host = error.url;
   try {
     host = new URL(error.url).host;
@@ -124,6 +128,39 @@ function LoadErrorPanel({
               Try http:// (not secure)
             </Button>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Why a page process died, in words. Chromium's reasons are terse identifiers. */
+const CRASH_REASON: Record<string, string> = {
+  oom: 'It ran out of memory.',
+  killed: 'The system stopped it.',
+  crashed: 'Something went wrong inside the page.',
+  'abnormal-exit': 'Something went wrong inside the page.',
+  'launch-failed': 'ORBIS could not start it.',
+  'integrity-failure': 'ORBIS could not start it safely.',
+};
+
+/** The page's process died. Reloading starts a fresh one; history is untouched. */
+function CrashedPanel({ error, onReload }: { error: LoadError; onReload: () => void }) {
+  const reason = error.code?.slice(CRASH_CODE_PREFIX.length).trim() ?? '';
+  return (
+    <div className="grid h-full place-items-center px-4">
+      <div className="max-w-md text-center">
+        <Frown size={26} className="mx-auto mb-3 text-text-faint/60" aria-hidden />
+        <p className="text-small text-text">This page crashed</p>
+        <p className="mt-1 text-tiny leading-relaxed text-text-faint">
+          {CRASH_REASON[reason] ?? 'Something went wrong inside the page.'} Your other tabs are
+          not affected.
+        </p>
+        <p className="selectable mt-1 break-all text-tiny text-text-faint">{error.url}</p>
+        <div className="mt-4 flex justify-center">
+          <Button variant="accent" onClick={onReload}>
+            Reload page
+          </Button>
         </div>
       </div>
     </div>

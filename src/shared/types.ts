@@ -20,6 +20,24 @@ export type NavigationType =
   | 'same-document'  // hash change or history.pushState within one document
   | 'restore';       // rehydrated from a session snapshot
 
+/** A feature a website has to ask for. */
+export type PermissionKind = 'camera' | 'microphone' | 'location' | 'notifications';
+export type PermissionDecision = 'allow' | 'block';
+
+/** The decisions remembered for one website. */
+export interface SitePermissions {
+  origin: string;
+  decisions: Partial<Record<PermissionKind, PermissionDecision>>;
+}
+
+/** A website waiting for the user to allow or block a feature. */
+export interface PermissionPrompt {
+  id: number;
+  tabId: string;
+  origin: string;
+  kinds: PermissionKind[];
+}
+
 /** A page the user saved. One per address. */
 export interface Bookmark {
   id: string;

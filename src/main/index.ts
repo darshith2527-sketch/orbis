@@ -1,9 +1,11 @@
-import { app, BaseWindow, ipcMain, shell, WebContentsView } from 'electron';
+import { app, BaseWindow, ipcMain, session as electronSession, shell, WebContentsView } from 'electron';
 import { join } from 'node:path';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
 import { activeTab, createInitialState, currentEntry } from './engine/state';
-import { ViewManager } from './browser/view-manager';
+import { ViewManager, WEB_PARTITION } from './browser/view-manager';
+import { PermissionGate } from './browser/permissions';
+import { PermissionStore, isWebOrigin } from './persistence/permissions';
 import { SessionStore } from './persistence/session';
 import { HistoryStore, seedCounters } from './persistence/history';
 import { BookmarkStore, isWebUrl } from './persistence/bookmarks';
@@ -12,6 +14,8 @@ import {
   isOptionalTabId,
   isBool,
   isBookmarkId,
+  isClearDataRequest,
+  isPromptId,
   isTitle,
   isRect,
   isTabId,
@@ -46,6 +50,13 @@ let lastRecord: LogRecord | null = null;
 let session: SessionStore | null = null;
 let history: HistoryStore | null = null;
 let bookmarks: BookmarkStore | null = null;
+let permissionStore: PermissionStore | null = null;
+let gate: PermissionGate | null = null;
+
+/** Tell the interface which sites are waiting for an answer. */
+function sendPrompts(): void {
+  chrome?.webContents.send(CHANNELS.permissionPrompts, gate?.list() ?? []);
+}
 
 function payload(): StatePayload {
   return { state: engine!.getState(), lastRecord };
@@ -107,12 +118,18 @@ function createWindow(): void {
     onStateChanged: syncAndBroadcast,
     // A shortcut pressed inside a web page is handed to the interface, which
     // takes keyboard focus first when the shortcut types into it.
+    onPageLeft: (tabId) => gate?.dropTab(tabId),
     onShortcut: (key) => {
       if (!chrome) return;
       if (FOCUSING_SHORTCUTS.includes(key)) chrome.webContents.focus();
       chrome.webContents.send(CHANNELS.shortcut, key);
     },
   });
+
+  // Website permission requests are answered by the gate, which asks the user
+  // through the interface. Created per window because it needs this window's tabs.
+  gate = new PermissionGate(permissionStore!, (wc) => views?.tabIdFor(wc) ?? null, sendPrompts);
+  gate.attach(electronSession.fromPartition(WEB_PARTITION));
 
   // The chrome is ours; anything it tries to navigate to externally opens in
   // the user's real browser rather than replacing our UI.
@@ -193,6 +210,36 @@ function registerIpc(): void {
   ipcMain.handle(CHANNELS.removeBookmark, (_e, id: unknown) => {
     if (!isBookmarkId(id)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
     return bookmarkChanged(!!bookmarks?.remove(id), 'NO_SUCH_BOOKMARK');
+  });
+
+  // Website permissions: answering a prompt, and the per-site decisions.
+  ipcMain.handle(CHANNELS.getPermissionPrompts, () => gate?.list() ?? []);
+  ipcMain.handle(CHANNELS.decidePermission, (_e, id: unknown, allow: unknown) => {
+    if (!isPromptId(id) || !isBool(allow)) return false;
+    return gate?.decide(id, allow) ?? false;
+  });
+  ipcMain.handle(CHANNELS.getSitePermissions, () => permissionStore?.list() ?? []);
+  ipcMain.handle(CHANNELS.resetSitePermissions, (_e, origin: unknown) => {
+    if (!isWebOrigin(origin)) return permissionStore?.list() ?? [];
+    permissionStore?.reset(origin);
+    return permissionStore?.list() ?? [];
+  });
+
+  // Clear browsing data. Each kind is independent. Site data lives in the
+  // websites' own session, so ORBIS's interface settings are never touched.
+  ipcMain.handle(CHANNELS.clearBrowsingData, async (_e, req: unknown) => {
+    if (!isClearDataRequest(req)) return { ok: false };
+    const web = electronSession.fromPartition(WEB_PARTITION);
+    if (req.cache) {
+      await web.clearCache();
+      await web.clearCodeCaches({});
+    }
+    if (req.siteData) await web.clearStorageData();
+    if (req.history) history?.clear();
+    if (req.bookmarks) bookmarks?.clear();
+    if (req.permissions) permissionStore?.clear();
+    broadcast(); // pages that show history or bookmarks re-read them
+    return { ok: true };
   });
 
   ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown) => {
@@ -309,6 +356,10 @@ app.whenReady().then(() => {
   history.load();
   bookmarks = new BookmarkStore(join(app.getPath('userData'), 'bookmarks.json'));
   bookmarks.load();
+  permissionStore = new PermissionStore(join(app.getPath('userData'), 'permissions.json'));
+  permissionStore.load();
+  // The ORBIS interface itself never needs a camera, location or the like.
+  electronSession.defaultSession.setPermissionRequestHandler((_wc, _p, callback) => callback(false));
   registerIpc();
   createWindow();
 

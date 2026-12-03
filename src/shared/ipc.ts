@@ -1,4 +1,11 @@
-import type { Bookmark, BrowserState, HistoryEntry, LogRecord } from './types';
+import type {
+  Bookmark,
+  BrowserState,
+  HistoryEntry,
+  LogRecord,
+  PermissionPrompt,
+  SitePermissions,
+} from './types';
 
 /**
  * The IPC contract, plus hand-written runtime validators.
@@ -20,6 +27,11 @@ export const CHANNELS = {
   addBookmark: 'orbis:add-bookmark',
   renameBookmark: 'orbis:rename-bookmark',
   removeBookmark: 'orbis:remove-bookmark',
+  getPermissionPrompts: 'orbis:get-permission-prompts',
+  decidePermission: 'orbis:decide-permission',
+  getSitePermissions: 'orbis:get-site-permissions',
+  resetSitePermissions: 'orbis:reset-site-permissions',
+  clearBrowsingData: 'orbis:clear-browsing-data',
   navigate: 'orbis:navigate',
   back: 'orbis:back',
   forward: 'orbis:forward',
@@ -33,6 +45,7 @@ export const CHANNELS = {
   // main -> renderer, broadcast
   stateChanged: 'orbis:state-changed',
   shortcut: 'orbis:shortcut',
+  permissionPrompts: 'orbis:permission-prompts',
 } as const;
 
 export interface Rect {
@@ -54,6 +67,19 @@ export interface BookmarksPayload {
   reason?: string;
   bookmarks: Bookmark[];
 }
+
+/** What to delete. Each is independent; at least one must be chosen. */
+export interface ClearDataRequest {
+  history: boolean;
+  /** Cookies and everything sites store: local storage, databases, service workers. Signs you out. */
+  siteData: boolean;
+  /** Cached copies of pages and images. Only makes sites load slower the next time. */
+  cache: boolean;
+  bookmarks: boolean;
+  permissions: boolean;
+}
+
+export type { PermissionPrompt, SitePermissions };
 
 export interface StatePayload {
   state: BrowserState;
@@ -109,3 +135,20 @@ export function isBookmarkId(v: unknown): v is string {
 export function isTitle(v: unknown): v is string {
   return typeof v === 'string' && v.length <= 2048;
 }
+
+export function isClearDataRequest(v: unknown): v is ClearDataRequest {
+  if (!isObj(v)) return false;
+  const keys: (keyof ClearDataRequest)[] = ['history', 'siteData', 'cache', 'bookmarks', 'permissions'];
+  return (
+    Object.keys(v).length === keys.length &&
+    keys.every((k) => typeof v[k] === 'boolean') &&
+    keys.some((k) => v[k] === true)
+  );
+}
+
+export function isPromptId(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v > 0;
+}
+
+/** Starts a tab's load-error code when its page crashed rather than failed to load. */
+export const CRASH_CODE_PREFIX = 'CRASHED';

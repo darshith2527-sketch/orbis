@@ -30,6 +30,11 @@ Every payload is validated in the main process before it reaches the engine (`sr
 - tab ids must match `/^tab-\d{1,9}$/` — rejects path traversal, prototype keys and length abuse
 - shortcuts from web pages: only the fixed keys in `src/shared/shortcuts.ts` are taken from a page,
   and only with Cmd/Ctrl and no other modifier; the page cannot send anything else this way
+- website permissions: every request from a page goes through `PermissionGate`
+  (`src/main/browser/permissions.ts`). Camera, microphone, location and notifications are asked for
+  per origin; a fixed list of harmless features is allowed; everything else is refused. The ORBIS
+  interface's own session refuses all requests. Without a handler Electron would grant everything.
+- websites use their own session (`persist:web`), so no page shares storage with the interface
 - bookmark ids must match `/^bm-\d{1,9}$/`; bookmarked addresses must be http(s)
 - URLs must be a non-empty string of at most 2048 characters
 - view bounds must be four finite, non-negative, bounded numbers

@@ -98,6 +98,12 @@ export class BookmarkStore {
     return true;
   }
 
+  /** Delete every bookmark. */
+  clear(): void {
+    this.items = [];
+    this.save();
+  }
+
   private save(): void {
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;

@@ -1,6 +1,6 @@
 import { PanelRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BrowserState, LogRecord } from '../shared/types';
+import type { BrowserState, LogRecord, PermissionPrompt } from '../shared/types';
 import { Sidebar } from './components/Sidebar';
 import { TabStrip } from './components/TabStrip';
 import { Toolbar } from './components/Toolbar';
@@ -12,6 +12,7 @@ import { HistoryPage } from './pages/HistoryPage';
 import { BookmarksPage } from './pages/BookmarksPage';
 import { useBookmarks } from './lib/useBookmarks';
 import { CommandCenter } from './components/CommandCenter';
+import { PermissionBar } from './components/PermissionBar';
 import type { Command } from './lib/commands';
 import { VisualHistoryPage } from './pages/VisualHistoryPage';
 import { TabMapPage } from './pages/TabMapPage';
@@ -40,6 +41,7 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = usePref('orbis.sidebarCollapsed', false);
   const [inspectorOpen, setInspectorOpen] = usePref('orbis.inspectorOpen', true);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [prompts, setPrompts] = useState<PermissionPrompt[]>([]);
   const errorTimer = useRef<number | null>(null);
   const { bookmarks, apply: applyBookmarks } = useBookmarks(state);
   // Cmd/Ctrl+D needs the latest toggle, which is built after the early return below.
@@ -150,6 +152,12 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [run, state?.activeTabId, goBack, goForward]);
+
+  // Websites waiting for an answer: read once, then kept current by pushes.
+  useEffect(() => {
+    void window.orbis.getPermissionPrompts().then(setPrompts);
+    return window.orbis.onPermissionPrompts(setPrompts);
+  }, []);
 
   // A shortcut pressed inside a web page arrives from the main process. It is
   // replayed as the key press it was, so the handlers above (and the Toolbar's
@@ -297,6 +305,18 @@ export function App() {
             <PanelRight size={15} />
           </IconButton>
         </div>
+
+        {/* Only the tab on screen asks; another tab's question waits until it is shown. */}
+        {(() => {
+          const prompt = prompts.find((p) => p.tabId === state.activeTabId);
+          return prompt ? (
+            <PermissionBar
+              key={prompt.id}
+              prompt={prompt}
+              onDecide={(allow) => void window.orbis.decidePermission(prompt.id, allow)}
+            />
+          ) : null;
+        })()}
 
         <div className="flex min-h-0 flex-1">
           <main className="relative flex min-w-0 flex-1 bg-sunken">

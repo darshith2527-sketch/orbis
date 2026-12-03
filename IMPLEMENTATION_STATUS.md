@@ -251,3 +251,31 @@ This is the foundation layer, and it is the layer the hackathon grades.
    answer to "what if I want to go back three pages?"
 4. Only then consider a hero feature. Visual History Map is the one worth having, because it is a
    view over the data structure the assignment is about.
+
+## Privacy and recovery — 2026-12-04
+
+**Website storage separated.** Web pages now use their own session (`persist:web`) for cookies,
+storage and cache, apart from the ORBIS interface. One-time effect: sites signed in before this
+change need signing in again.
+
+**Clear browsing data** (Settings): history, cookies and site data, cache, site permissions and
+bookmarks, in any combination, with a two-step confirm. Verified live: a cookie and localStorage
+value set by a page were gone afterwards; ORBIS's own sidebar setting was kept.
+
+**Permission prompts.** A site asking for camera, microphone, location or notifications gets a bar
+under the toolbar naming the site by origin ("http://localhost:8765 wants to show notifications"),
+with Block and Allow. The answer is remembered per origin in `userData/permissions.json` and listed
+in Settings → Site permissions with Reset. Harmless features (fullscreen, writing to the clipboard,
+pointer lock, protected video) are allowed; everything else (USB, serial, MIDI, reading the
+clipboard, screen capture) is refused. A question is dropped, unanswered, when its tab navigates or
+closes. The ORBIS interface's own session refuses every request. Verified live: prompt shown,
+Allow granted, second request answered without asking, Block denied after clearing permissions.
+
+**Crashed pages.** When a page's process dies, the tab shows "This page crashed" and a Reload
+button; other tabs are unaffected; a background tab that crashed reloads when opened. Verified by
+crashing a page through the DevTools protocol and reloading it.
+
+Also fixed: the Settings switches drew their knob outside the track; Settings no longer says
+nothing is saved between launches.
+
+226 tests.

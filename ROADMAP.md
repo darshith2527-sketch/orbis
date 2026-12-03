@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-03 (Command Center)
+Last updated: 2026-12-04 (privacy and recovery)
 
 ---
 
@@ -46,7 +46,7 @@ Last updated: 2026-12-03 (Command Center)
 | ✅ | Forward history cut on a new navigation | Invariant I7 |
 | ✅ | Redirects and failed navigations | Error panel with Retry |
 | ✅ | Invalid URLs | |
-| 🟡 | Browser crashes and unexpected closures | Session survives quit and relaunch; a crashed page process is not yet detected or offered a reload |
+| ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
 | ✅ | Action logging | Every action, contiguous sequence numbers |
 | ✅ | History consistency validation | 10 invariants checked after every action |
 | ✅ | Edge-case tests | 185 tests |
@@ -60,7 +60,7 @@ Last updated: 2026-12-03 (Command Center)
 | ✅ | Toolbar, address bar, tab strip, sidebar, start page | |
 | ✅ | Loading, error and empty states | |
 | ⬜ | Menus and context menus | No right-click menu on pages or tabs yet |
-| 🟡 | Dialogs and confirmation prompts | Inline two-step confirms (clear history, delete bookmark) |
+| 🟡 | Dialogs and confirmation prompts | Inline two-step confirms (clear data, delete bookmark); permission bar |
 | ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘K ⌘[ ⌘] ⌘D, also while a web page has focus |
 | ✅ | Hover, focus and active states | |
 | 🟡 | Animations | Minimal |
@@ -76,10 +76,10 @@ Last updated: 2026-12-03 (Command Center)
 | ⬜ | 2. Workspaces | |
 | ⬜ | 3. Smart Tab Groups | |
 | ✅ | 4. Universal Command Center (⌘K) | Searches open tabs, bookmarks, history, ORBIS pages and actions; opens typed addresses and web searches; keyboard-first. Verified with real key presses |
-| 🟡 | 4. Session Time Machine | Restores the last session only; no browsable snapshots |
+| 🟡 | 3. Session Time Machine | Restores the last session only; no browsable snapshots |
 | ⬜ 👤 | 6. AI Research Assistant | Needs your choice of AI provider, and who pays for usage |
 | ✅ | 7. Tab Relationship Map | Tracks openers, draws them, switches to a tab on click |
-| ⬜ | 7. Split View | |
+| ⬜ | 6. Split View | |
 | 🟡 | 9. Browsing Insights | Real counts and daily chart. No date-range filter. Time-on-site is deliberately not tracked |
 | ⬜ | 10. Focus Mode | |
 
@@ -99,7 +99,7 @@ delete, saved across restarts. Verified in the running app.
 | ✅ | Application restarts | |
 | ✅ | Interrupted writes and corruption | Atomic writes; a damaged file is set aside, not lost |
 | 🟡 | Backup and recovery | Damaged files are kept; no user-facing backup |
-| 🟡 | Clear browsing data | History yes; cache and cookies not yet |
+| ✅ | Clear browsing data | Settings → Clear browsing data: history, cookies and site data, cache, permissions, bookmarks. Verified: cookie and site storage gone, ORBIS settings kept |
 | ⬜ | Private browsing | No private window yet |
 | ⬜ | No data loss during updates | Needs the update system (Phase 9) |
 
@@ -128,7 +128,7 @@ delete, saved across restarts. Verified in the running app.
 | ✅ | Web content isolated from app APIs | Separate sandboxed views, no node integration |
 | ✅ | IPC restricted and validated | Every payload checked in the main process |
 | ✅ | Sandboxing and web security | |
-| 🟡 | Protect stored user data | Plain JSON readable by the OS user, like most browsers' history |
+| 🟡 | Protect stored user data | Plain JSON readable by the OS user, like most browsers' history. Website storage is kept apart from the ORBIS interface's |
 | ✅ | No hard-coded keys or secrets; none in GitHub | |
 | ⬜ | Secure AI provider key handling | With the AI assistant: OS keychain via `safeStorage` |
 | 🟡 | Review third-party dependencies | Three runtime dependencies (React, React DOM, lucide-react) |
@@ -136,9 +136,9 @@ delete, saved across restarts. Verified in the running app.
 | 🟡 | Telemetry policy | ORBIS collects nothing; not yet stated anywhere a user sees |
 | ✅ | Consent for data collection | Not needed while nothing is collected |
 | ⬜ 👤 | Privacy policy, terms of use | Text needs your sign-off |
-| 🟡 | How users delete their data | Clear history; cache, cookies and "delete everything" still to come |
+| ✅ | How users delete their data | Settings → Clear browsing data, any combination, two-step confirm |
 | ⬜ | Process for urgent security updates | Needs the update system |
-| ⬜ | Website permission prompts | Camera, microphone, location and notifications are not yet asked for per site |
+| ✅ | Website permission prompts | Camera, microphone, location, notifications asked per site and remembered; reset in Settings; USB, serial, clipboard reading, screen capture refused; the ORBIS interface refuses all. macOS usage descriptions added. Verified with a notification request |
 
 ## Phase 8 — Installable application
 
@@ -224,11 +224,10 @@ feature. macOS first, as the checklist advises, then Windows and Linux.
 
 ## Build order from here
 
-1. Clear cache and cookies; "delete all my data"; crashed-page recovery; website permission prompts
-2. Tab duplication and right-click menus for tabs and pages
-3. Workspaces, then Tab Groups
+1. Tab duplication and right-click menus for tabs and pages; Back on a tab opened by a link closes it and returns to the tab that opened it (as Safari does)
+2. Workspaces, then Tab Groups
 5. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
-5. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
-6. Auto-update, once signing is decided
+4. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
+5. Auto-update, once signing is decided
 8. Split View, Focus Mode, AI Research Assistant
-8. Website and release
+7. Website and release

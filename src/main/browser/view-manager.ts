@@ -1,7 +1,7 @@
-import { WebContentsView, type BaseWindow, type Rectangle } from 'electron';
+import { WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
 import { shortcutFor, type ShortcutKey } from '../../shared/shortcuts';
 import type { BrowserEngine } from '../engine/dispatcher';
-import type { Rect } from '../../shared/ipc';
+import { CRASH_CODE_PREFIX, type Rect } from '../../shared/ipc';
 
 /**
  * Owns one Chromium WebContentsView per tab and keeps Chromium's navigation
@@ -25,7 +25,18 @@ export interface ViewManagerDeps {
   onStateChanged: () => void;
   /** An ORBIS shortcut was pressed while a web page had focus. */
   onShortcut?: (key: ShortcutKey) => void;
+  /** A tab's page went away (navigated or closed): its pending questions no longer apply. */
+  onPageLeft?: (tabId: string) => void;
 }
+
+/**
+ * Websites keep cookies, storage and cache in their own session, apart from
+ * the ORBIS interface's. Clearing site data then signs you out of websites
+ * without also resetting ORBIS's own settings, and the interface's storage is
+ * out of reach of any page. `persist:` keeps it on disk across restarts.
+ */
+export const WEB_PARTITION = 'persist:web';
+
 
 const SECURE_WEB_PREFERENCES = {
   // Web content is untrusted. None of these may be relaxed to make something
@@ -37,6 +48,7 @@ const SECURE_WEB_PREFERENCES = {
   webSecurity: true,
   allowRunningInsecureContent: false,
   experimentalFeatures: false,
+  partition: WEB_PARTITION,
 } as const;
 
 export class ViewManager {
@@ -101,6 +113,7 @@ export class ViewManager {
      * demonstrate. The intent registry is what tells the two apart.
      */
     wc.on('did-navigate', (_e, url) => {
+      this.deps.onPageLeft?.(tabId);
       const claimed = engine.intents.claim(tabId, url);
       if (claimed) {
         // Ours. The engine already recorded the history effect; nothing to do.
@@ -162,6 +175,26 @@ export class ViewManager {
       onStateChanged();
     });
 
+    // The page's process died: Chromium crashed, ran out of memory, or the OS
+    // killed it. The view is now blank and unresponsive. The active tab shows an
+    // explanation with a Reload button; a background tab is simply reloaded the
+    // next time it is opened. A normal shutdown ('clean-exit') is not a crash.
+    wc.on('render-process-gone', (_e, details) => {
+      if (details.reason === 'clean-exit') return;
+      this.deps.onPageLeft?.(tabId);
+      this.loaded.delete(tabId);
+      const state = engine.getState();
+      const tab = state.tabs[tabId];
+      if (state.activeTabId !== tabId || !tab || tab.currentIndex < 0) return;
+      this.loaded.add(tabId); // shown as crashed, not silently reloaded
+      engine.dispatch({
+        type: 'NAVIGATION_FAILED',
+        url: tab.entries[tab.currentIndex].url,
+        errorCode: `${CRASH_CODE_PREFIX} ${details.reason}`,
+      });
+      onStateChanged();
+    });
+
     wc.on('did-stop-loading', () => {
       if (!engine.getState().tabs[tabId]?.isLoading) return; // nothing to clear; keep the log quiet
       engine.dispatch({ type: 'LOAD_STOPPED', tabId });
@@ -217,6 +250,13 @@ export class ViewManager {
   reloadTab(tabId: string): void {
     const view = this.views.get(tabId);
     if (!view) return;
+    // A crashed page can't reload itself; loading its address again starts a
+    // fresh page process.
+    if (view.webContents.isCrashed()) {
+      const tab = this.deps.engine.getState().tabs[tabId];
+      if (tab && tab.currentIndex >= 0) this.loadInTab(tabId, tab.entries[tab.currentIndex].url);
+      return;
+    }
     this.deps.engine.intents.expect(tabId, 'reload');
     view.webContents.reload();
   }
@@ -230,6 +270,7 @@ export class ViewManager {
     if (!view) return;
     this.views.delete(tabId);
     this.loaded.delete(tabId);
+    this.deps.onPageLeft?.(tabId);
     this.deps.engine.intents.clearTab(tabId);
     // After the window's 'closed' event its contentView throws "Object has been
     // destroyed"; an uncaught throw there crashed ORBIS on every quit.
@@ -237,6 +278,12 @@ export class ViewManager {
     // Release the renderer process rather than leaking it for the session's
     // lifetime (invariant I10's "closed tabs do not retain live resources").
     if (!view.webContents.isDestroyed()) view.webContents.close();
+  }
+
+  /** The tab a page belongs to, or null if it is not one of ours. */
+  tabIdFor(wc: WebContents): string | null {
+    for (const [tabId, view] of this.views) if (view.webContents === wc) return tabId;
+    return null;
   }
 
   setBounds(rect: Rect): void {

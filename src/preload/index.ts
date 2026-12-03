@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { ShortcutKey } from '../shared/shortcuts';
+import type { PermissionPrompt, SitePermissions } from '../shared/types';
 import {
   CHANNELS,
   type BookmarksPayload,
+  type ClearDataRequest,
   type CommandReply,
   type HistoryPayload,
   type Rect,
@@ -34,6 +36,25 @@ const api = {
     ipcRenderer.invoke(CHANNELS.renameBookmark, id, title),
   removeBookmark: (id: string): Promise<BookmarksPayload> =>
     ipcRenderer.invoke(CHANNELS.removeBookmark, id),
+  /** Websites waiting for an answer about camera, microphone, location or notifications. */
+  getPermissionPrompts: (): Promise<PermissionPrompt[]> =>
+    ipcRenderer.invoke(CHANNELS.getPermissionPrompts),
+  /** Answer a website's request. The answer is remembered for that site. */
+  decidePermission: (id: number, allow: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(CHANNELS.decidePermission, id, allow),
+  /** Every site with a remembered decision. */
+  getSitePermissions: (): Promise<SitePermissions[]> =>
+    ipcRenderer.invoke(CHANNELS.getSitePermissions),
+  /** Forget a site's decisions, so it asks again. */
+  resetSitePermissions: (origin: string): Promise<SitePermissions[]> =>
+    ipcRenderer.invoke(CHANNELS.resetSitePermissions, origin),
+  clearBrowsingData: (req: ClearDataRequest): Promise<{ ok: boolean }> =>
+    ipcRenderer.invoke(CHANNELS.clearBrowsingData, req),
+  onPermissionPrompts: (handler: (prompts: PermissionPrompt[]) => void): (() => void) => {
+    const listener = (_e: unknown, p: PermissionPrompt[]) => handler(p);
+    ipcRenderer.on(CHANNELS.permissionPrompts, listener);
+    return () => ipcRenderer.removeListener(CHANNELS.permissionPrompts, listener);
+  },
   navigate: (url: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.navigate, url),
   back: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.back),
   forward: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.forward),

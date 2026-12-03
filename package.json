@@ -43,7 +43,13 @@
       "target": "dmg",
       "category": "public.app-category.productivity",
       "identity": "-",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "A website you are using wants to use your camera. ORBIS asks you before any site can.",
+        "NSMicrophoneUsageDescription": "A website you are using wants to use your microphone. ORBIS asks you before any site can.",
+        "NSLocationUsageDescription": "A website you are using wants to know your location. ORBIS asks you before any site can.",
+        "NSLocationWhenInUseUsageDescription": "A website you are using wants to know your location. ORBIS asks you before any site can."
+      }
     }
   },
   "dependencies": {
