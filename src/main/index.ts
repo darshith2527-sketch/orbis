@@ -133,6 +133,7 @@ function createWindow(): void {
     // A shortcut pressed inside a web page is handed to the interface, which
     // takes keyboard focus first when the shortcut types into it.
     onPageLeft: (tabId) => gate?.dropTab(tabId),
+    onEntryDiscarded: (entryId) => history?.forget(entryId),
     onShortcut: (key) => {
       if (!chrome) return;
       if (FOCUSING_SHORTCUTS.includes(key)) chrome.webContents.focus();
@@ -267,6 +268,8 @@ function registerIpc(): void {
     // while the address bar behaves like a browser's.
     const resolved = resolveOmniboxInput(raw);
     if (!resolved) return reply(false, 'INVALID_URL');
+    const before = activeTab(engine!.getState());
+    const forward = before ? before.entries.slice(before.currentIndex + 1) : [];
     const { record } = engine!.dispatch({
       type: 'NAVIGATED',
       url: resolved.url,
@@ -275,21 +278,28 @@ function registerIpc(): void {
     lastRecord = record;
     if (record.outcome === 'OK') {
       const tab = activeTab(engine!.getState())!;
-      views!.loadInTab(tab.id, currentEntry(tab)!.url);
+      const entry = currentEntry(tab)!;
+      // Stopped before it arrives, the new page is removed again and the
+      // forward branch it cut comes back.
+      views!.loadInTab(tab.id, entry.url, { entryId: entry.id, restoreForward: forward });
     }
     syncAndBroadcast();
     return reply(record.outcome === 'OK', record.reason);
   });
 
   const traverse = (type: 'BACK' | 'FORWARD') => () => {
+    const before = activeTab(engine!.getState());
+    const leaving = before ? currentEntry(before)?.id : undefined;
     const { record } = engine!.dispatch({ type });
     lastRecord = record;
     if (record.outcome === 'OK') {
       // Our marker moved first; Chromium is then driven to the entry our engine
       // says is current. The engine is the source of truth, not Chromium's own
       // history — which is the requirement the assignment actually grades.
+      // Stopped before it arrives, the marker returns to the page it left.
       const tab = activeTab(engine!.getState())!;
-      views!.loadInTab(tab.id, currentEntry(tab)!.url);
+      const entry = currentEntry(tab)!;
+      views!.loadInTab(tab.id, entry.url, { entryId: entry.id, returnToEntryId: leaving });
     }
     syncAndBroadcast();
     return reply(record.outcome === 'OK', record.reason);

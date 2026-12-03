@@ -25,7 +25,7 @@ npm run dev          # launches ORBIS
 Other scripts:
 
 ```bash
-npm test             # 251 unit and integration tests
+npm test             # 267 unit and integration tests
 npm run typecheck    # strict TypeScript across main, preload and renderer
 npm run build        # production build into out/
 npm run dist:mac     # unsigned Apple Silicon .dmg into dist/
@@ -115,6 +115,7 @@ is a deliberate decision:
 | Reload | **No history change at all** |
 | Back / Forward | Move the marker only; never append, never remove |
 | Failed navigation | **No history change**; recorded in the action log instead |
+| Stopped, or replaced by another navigation before it arrived | **Undone**: a new page is removed (it was never shown, and is not kept in History) and any forward branch it cut comes back; a Back or Forward returns the marker to the page still on screen |
 | `target=_blank` / `window.open` | New tab, with the opener recorded as its parent |
 
 A repeated URL is always a distinct entry. Deduplicating would make the structure unable to
@@ -132,8 +133,14 @@ demonstrate.
 `src/main/engine/intents.ts` is the fix. Every navigation the engine itself causes is registered
 before it is issued; when a Chromium event arrives, the handler asks the registry whether the
 navigation was ours. If it was, the expectation is consumed and no history change follows. If it
-was not, the navigation came from the page and is recorded. Expectations match at most once and
-expire, so a load that never completes cannot swallow the next genuine navigation.
+was not, the navigation came from the page and is recorded.
+
+An expectation claims only its own URL. A redirect moves it to the new URL rather than adding
+another, and a load cancelled before it arrives (Stop, or a newer navigation) takes its expectation
+away and undoes its history step. Expectations match at most once and expire after 10 seconds as a
+last resort. Nothing is left behind to swallow the page's own next navigation: a link click, a
+`#hash` change or a pushState. (Until 2026-12-04 a leftover expectation after a redirect or a Stop
+could do exactly that; the live walkthrough in `IMPLEMENTATION_STATUS.md` found it.)
 
 ## Action log and consistency validation
 

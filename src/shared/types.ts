@@ -107,6 +107,7 @@ export type ActionType =
   | 'TAB_SWITCHED'
   | 'TAB_CLOSED'
   | 'TAB_DUPLICATED'
+  | 'NAVIGATION_ABORTED'
   | 'TITLE_UPDATED'
   | 'LOAD_STOPPED';
 

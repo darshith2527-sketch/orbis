@@ -2,6 +2,7 @@ import type {
   ActionResult,
   ActionType,
   BrowserState,
+  HistoryEntry,
   LogRecord,
   NavigationType,
   ReasonCode,
@@ -34,7 +35,14 @@ export type Action =
   | { type: 'TAB_CREATED'; openerTabId?: string; activate?: boolean }
   | { type: 'TAB_SWITCHED'; tabId: string }
   | { type: 'TAB_CLOSED'; tabId: string }
-  | { type: 'TAB_DUPLICATED'; tabId: string };
+  | { type: 'TAB_DUPLICATED'; tabId: string }
+  | {
+      type: 'NAVIGATION_ABORTED';
+      tabId: string;
+      entryId: string;
+      returnToEntryId?: string;
+      restoreForward?: HistoryEntry[];
+    };
 
 export interface DispatchOutcome {
   state: BrowserState;
@@ -57,6 +65,7 @@ function actedTabOf(state: BrowserState, action: Action): string | null {
     case 'TAB_CLOSED':
     case 'TITLE_UPDATED':
     case 'LOAD_STOPPED':
+    case 'NAVIGATION_ABORTED':
       return action.tabId;
     case 'TAB_CREATED':
     case 'TAB_DUPLICATED':
@@ -70,7 +79,10 @@ export class BrowserEngine {
   private state: BrowserState;
   readonly intents: IntentRegistry;
 
-  constructor(private clock: Clock = systemClock, initial?: BrowserState) {
+  constructor(
+    private clock: Clock = systemClock,
+    initial?: BrowserState,
+  ) {
     this.state = initial ?? createInitialState(clock);
     this.intents = new IntentRegistry(clock);
     // Boot check: a state we did not build ourselves gets validated before use.
@@ -104,9 +116,10 @@ export class BrowserEngine {
     const validation = validate(candidate, {
       previous: before,
       action: logName(action),
-      actedTabId: result.ok && (action.type === 'TAB_CREATED' || action.type === 'TAB_DUPLICATED')
-        ? (result.detail?.tabId as string | undefined) ?? null
-        : actedTabId,
+      actedTabId:
+        result.ok && (action.type === 'TAB_CREATED' || action.type === 'TAB_DUPLICATED')
+          ? ((result.detail?.tabId as string | undefined) ?? null)
+          : actedTabId,
     });
 
     let outcome: 'OK' | 'REFUSED' | 'ROLLED_BACK';
@@ -152,7 +165,11 @@ export class BrowserEngine {
   private run(state: BrowserState, action: Action): ActionResult {
     switch (action.type) {
       case 'NAVIGATED':
-        return nav.visit(state, { url: action.url, navigationType: action.navigationType }, this.clock);
+        return nav.visit(
+          state,
+          { url: action.url, navigationType: action.navigationType },
+          this.clock,
+        );
       case 'REDIRECTED':
         return nav.redirect(state, { url: action.url }, this.clock);
       case 'BACK':
@@ -167,6 +184,8 @@ export class BrowserEngine {
         return nav.updateTitle(state, { tabId: action.tabId, title: action.title });
       case 'LOAD_STOPPED':
         return nav.loadStopped(state, { tabId: action.tabId });
+      case 'NAVIGATION_ABORTED':
+        return nav.navigationAborted(state, action);
       case 'TAB_DUPLICATED':
         return tabsOps.duplicateTab(state, { tabId: action.tabId }, this.clock);
       case 'TAB_CREATED':

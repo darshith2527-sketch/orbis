@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-04 (Phase 1 decided: users, 1.0 scope, MIT licence, no signing for now)
+Last updated: 2026-12-04 (Phase 2 verified end to end; Stop and redirect fixes)
 
 ---
 
@@ -38,18 +38,18 @@ Last updated: 2026-12-04 (Phase 1 decided: users, 1.0 scope, MIT licence, no sig
 | ✅ | Address bar and URL navigation | |
 | ✅ | Search queries from the address bar | `src/shared/omnibox.ts`; `localhost` and IP addresses default to http |
 | ✅ | Back, Forward | Back from a tab's first page returns to the Start page; on a tab a link opened, it closes the tab and returns to the one that opened it (as Safari does) |
-| ✅ | Reload, Stop | |
+| ✅ | Reload, Stop | Stop removes the page that never loaded (not kept in History either) and restores any forward branch it cut; a stopped Back or Forward returns to the page on screen |
 | ✅ | New tabs, closing, switching | |
 | ✅ | Tab duplication | Tab right-click menu or Command Center; copies the pages and the place in them; copies are not counted as new visits |
 | ✅ | Independent history per tab | Invariant I9 |
-| ✅ | Many simultaneous tabs | Behaviour tested; performance with many tabs not yet measured (Phase 6) |
+| ✅ | Many simultaneous tabs | 33 tabs open and loaded in 3.6 s (local pages); closing 19 in a row; validation passed throughout. Memory with many real sites not yet measured (Phase 6) |
 | ✅ | Forward history cut on a new navigation | Invariant I7 |
-| ✅ | Redirects and failed navigations | Error panel with Retry |
-| ✅ | Invalid URLs | |
-| ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
+| ✅ | Redirects and failed navigations | 301→302 chains keep only the final page, typed or clicked; DNS failure and refused connection show the error panel with Retry; a 404 shows the site's own page |
+| ✅ | Invalid URLs | Empty, malformed and over-long input refused with history untouched; `javascript:`, `file:` and `chrome:` become web searches, never opened |
+| ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch, and a hard kill (`kill -9`): tabs, paths and positions came back exactly; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
 | ✅ | Action logging | Every action, contiguous sequence numbers |
 | ✅ | History consistency validation | 10 invariants checked after every action |
-| ✅ | Edge-case tests | 251 tests |
+| ✅ | Edge-case tests | 267 automated tests, plus a 37-check live walkthrough of this whole phase (`IMPLEMENTATION_STATUS.md`) |
 
 ## Phase 3 — Professional browser interface
 

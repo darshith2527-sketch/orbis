@@ -10,6 +10,7 @@ import { shortcutFor, type ShortcutKey } from '../../shared/shortcuts';
 import { resolveOmniboxInput } from '../../shared/omnibox';
 import { pageMenuItems, searchTextOf, type MenuItemOf, type PageMenuAction } from './context-menu';
 import type { BrowserEngine } from '../engine/dispatcher';
+import type { AbortPlan } from '../engine/intents';
 import { CRASH_CODE_PREFIX, type Rect } from '../../shared/ipc';
 
 /**
@@ -36,6 +37,8 @@ export interface ViewManagerDeps {
   onShortcut?: (key: ShortcutKey) => void;
   /** A tab's page went away (navigated or closed): its pending questions no longer apply. */
   onPageLeft?: (tabId: string) => void;
+  /** A history entry was removed because its page never loaded; forget it as a visit too. */
+  onEntryDiscarded?: (entryId: string) => void;
 }
 
 /**
@@ -166,10 +169,10 @@ export class ViewManager {
     wc.on('did-redirect-navigation', (_e, url, isInPlace, isMainFrame) => {
       if (!isMainFrame) return;
       if (engine.getState().activeTabId !== tabId) return;
-      if (engine.intents.pendingCount(tabId) === 0) return;
-      // The redirect's own did-navigate will arrive shortly; claim it as ours so
-      // it is not double-counted.
-      engine.intents.expect(tabId, 'load', url);
+      // The pending load now expects the new URL, so the redirect's own
+      // did-navigate is claimed as ours. Moving the expectation rather than
+      // adding one leaves nothing stale behind to swallow a later navigation.
+      if (!engine.intents.retarget(tabId, url)) return;
       engine.dispatch({ type: 'REDIRECTED', url });
       onStateChanged();
     });
@@ -178,7 +181,14 @@ export class ViewManager {
       if (!isMainFrame) return;
       // -3 is ERR_ABORTED, which Chromium emits for ordinary cancellations such
       // as a user navigating away mid-load. Not a failure worth logging.
-      if (errorCode === -3) return;
+      // But a load the engine started, cancelled before it arrived (Stop, or
+      // replaced by another navigation), recorded a history step the screen
+      // never showed; that step is undone.
+      if (errorCode === -3) {
+        const intent = engine.intents.claim(tabId, validatedURL);
+        if (intent?.onAbort) this.abort(tabId, intent.onAbort);
+        return;
+      }
       engine.intents.claim(tabId, validatedURL);
       if (engine.getState().activeTabId !== tabId) return;
       engine.dispatch({
@@ -294,6 +304,13 @@ export class ViewManager {
     }
   }
 
+  /** Undo the history step of a load that never arrived. */
+  private abort(tabId: string, plan: AbortPlan): void {
+    const { record } = this.deps.engine.dispatch({ type: 'NAVIGATION_ABORTED', tabId, ...plan });
+    if (record.detail?.removed && record.detail.changed) this.deps.onEntryDiscarded?.(plan.entryId);
+    this.deps.onStateChanged();
+  }
+
   /**
    * Open a URL in a new tab opened from `openerTabId`, recording the visit
    * before loading it, exactly as the address bar does. loadInTab marks the
@@ -321,8 +338,8 @@ export class ViewManager {
       navigationType: 'link',
     });
     if (nav.record.outcome === 'OK') {
-      const tab = engine.getState().tabs[newTabId];
-      this.loadInTab(newTabId, tab.entries[tab.currentIndex].url);
+      const entry = engine.getState().tabs[newTabId].entries.at(-1)!;
+      this.loadInTab(newTabId, entry.url, { entryId: entry.id });
     }
     if (!activate && engine.getState().tabs[openerTabId]) {
       engine.dispatch({ type: 'TAB_SWITCHED', tabId: openerTabId });
@@ -336,15 +353,25 @@ export class ViewManager {
    *
    * The intent is registered *before* the load is issued, so the did-navigate
    * event it produces is recognised as ours rather than recorded again.
+   * `onAbort` says how to undo the history step if the load never arrives;
+   * without it (a restored tab, a crashed page reloading) there is nothing to
+   * undo: the entry is real either way.
    */
-  loadInTab(tabId: string, url: string): void {
+  loadInTab(tabId: string, url: string, onAbort?: AbortPlan): void {
     const view = this.ensureView(tabId);
     this.loaded.add(tabId);
-    this.deps.engine.intents.expect(tabId, 'load', url);
-    void view.webContents.loadURL(url).catch(() => {
-      // A rejected loadURL still emits did-fail-load, which is where the
-      // failure is handled. Swallowing here only prevents an unhandled
+    const intent = this.deps.engine.intents.expect(tabId, 'load', url, onAbort);
+    void view.webContents.loadURL(url).catch((err: { code?: string }) => {
+      // A load that fails for a reason (no such host, refused) also emits
+      // did-fail-load, which shows the error and uses up the expectation.
+      // A load cancelled before it arrived emits nothing at all: Stop rejects
+      // with ERR_FAILED, a load replaced by a newer one with ERR_ABORTED
+      // (verified against Electron 45.6). Its expectation is still waiting;
+      // it is taken here and its history step undone. Catching also keeps a
       // rejection from taking down the main process.
+      if (err?.code !== 'ERR_FAILED' && err?.code !== 'ERR_ABORTED') return;
+      const still = this.deps.engine.intents.take(tabId, intent.token);
+      if (still?.onAbort) this.abort(tabId, still.onAbort);
     });
   }
 
@@ -358,7 +385,9 @@ export class ViewManager {
       if (tab && tab.currentIndex >= 0) this.loadInTab(tabId, tab.entries[tab.currentIndex].url);
       return;
     }
-    this.deps.engine.intents.expect(tabId, 'reload');
+    const tab = this.deps.engine.getState().tabs[tabId];
+    const url = tab && tab.currentIndex >= 0 ? tab.entries[tab.currentIndex].url : undefined;
+    this.deps.engine.intents.expect(tabId, 'reload', url);
     view.webContents.reload();
   }
 

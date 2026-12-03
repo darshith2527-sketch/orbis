@@ -205,3 +205,17 @@ describe('duplicated tabs', () => {
     expect(urls(store)).toEqual(['c.com', 'b.com', 'a.com']);
   });
 });
+
+describe('a page that never loaded', () => {
+  it('is forgotten as a visit', () => {
+    const store = new HistoryStore(file);
+    const e = new BrowserEngine(fakeClock());
+    e.dispatch({ type: 'NAVIGATED', url: 'https://a.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'https://slow.com' });
+    store.record(e.getState());
+    const slow = e.getState().tabs[e.getState().activeTabId!].entries[1].id;
+    expect(store.forget(slow)).toBe(true);
+    expect(urls(store)).toEqual(['a.com']);
+    expect(store.forget(slow)).toBe(false);
+  });
+});

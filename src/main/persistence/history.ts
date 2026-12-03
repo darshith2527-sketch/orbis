@@ -18,7 +18,13 @@ export const HISTORY_VERSION = 1;
 export const HISTORY_CAP = 10_000;
 
 const NAVIGATION_TYPES: readonly NavigationType[] = [
-  'address-bar', 'link', 'redirect', 'reload', 'history', 'same-document', 'restore',
+  'address-bar',
+  'link',
+  'redirect',
+  'reload',
+  'history',
+  'same-document',
+  'restore',
 ];
 
 export class HistoryStore {
@@ -61,6 +67,16 @@ export class HistoryStore {
     }
     // One malformed visit is dropped, not a reason to lose the rest.
     for (const v of raw.visits) if (isEntry(v)) this.visits.set(v.id, { ...v });
+  }
+
+  /**
+   * Drop a visit whose page never loaded (the engine removed its entry after
+   * the load was stopped). Returns whether it was known.
+   */
+  forget(entryId: string): boolean {
+    if (!this.visits.delete(entryId)) return false;
+    this.schedule();
+    return true;
   }
 
   /** Copy any new or changed entries from the engine. Returns whether anything changed. */
@@ -130,7 +146,12 @@ export class HistoryStore {
     }
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    const body = { version: HISTORY_VERSION, savedAt: this.now(), clearedBefore: this.cleared, visits: kept };
+    const body = {
+      version: HISTORY_VERSION,
+      savedAt: this.now(),
+      clearedBefore: this.cleared,
+      visits: kept,
+    };
     writeFileSync(tmp, JSON.stringify(body));
     renameSync(tmp, this.file);
   }
@@ -151,7 +172,10 @@ export class HistoryStore {
 }
 
 /** Raise a state's id counters above every id the archive already holds. */
-export function seedCounters(state: BrowserState, used: { entry: number; tab: number }): BrowserState {
+export function seedCounters(
+  state: BrowserState,
+  used: { entry: number; tab: number },
+): BrowserState {
   return {
     ...state,
     nextEntrySeq: Math.max(state.nextEntrySeq, used.entry + 1),
@@ -172,11 +196,14 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function isEntry(v: unknown): v is HistoryEntry {
   return (
     isRecord(v) &&
-    typeof v.id === 'string' && v.id.length > 0 &&
+    typeof v.id === 'string' &&
+    v.id.length > 0 &&
     typeof v.tabId === 'string' &&
-    typeof v.url === 'string' && v.url.length > 0 &&
+    typeof v.url === 'string' &&
+    v.url.length > 0 &&
     typeof v.title === 'string' &&
-    typeof v.visitedAt === 'number' && Number.isFinite(v.visitedAt) &&
+    typeof v.visitedAt === 'number' &&
+    Number.isFinite(v.visitedAt) &&
     NAVIGATION_TYPES.includes(v.navigationType as NavigationType)
   );
 }

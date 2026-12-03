@@ -63,7 +63,11 @@ export function visit(
   t.isLoading = true;
   t.loadError = null;
 
-  return { ok: true, state: next, detail: { url: entry.url, discardedCount: Math.max(0, discarded) } };
+  return {
+    ok: true,
+    state: next,
+    detail: { url: entry.url, discardedCount: Math.max(0, discarded) },
+  };
 }
 
 /**
@@ -73,11 +77,7 @@ export function visit(
  * navigation the user made, so appending would leave an unreachable
  * intermediate URL in history and make Back appear to do nothing.
  */
-export function redirect(
-  state: BrowserState,
-  params: { url: string },
-  clock: Clock,
-): ActionResult {
+export function redirect(state: BrowserState, params: { url: string }, clock: Clock): ActionResult {
   const tab = activeTab(state);
   if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
 
@@ -181,11 +181,18 @@ export function navigationFailed(
     code: params.errorCode === undefined ? null : String(params.errorCode),
   };
 
-  return { ok: true, state: next, detail: { url: params.url, errorCode: params.errorCode ?? null } };
+  return {
+    ok: true,
+    state: next,
+    detail: { url: params.url, errorCode: params.errorCode ?? null },
+  };
 }
 
 /** Chromium reported the real document title; store it against the current entry. */
-export function updateTitle(state: BrowserState, params: { tabId: string; title: string }): ActionResult {
+export function updateTitle(
+  state: BrowserState,
+  params: { tabId: string; title: string },
+): ActionResult {
   const tab = state.tabs[params.tabId];
   if (!tab) return { ok: false, reason: 'NO_SUCH_TAB' };
   const entry = currentEntry(tab);
@@ -220,4 +227,70 @@ export function loadStopped(state: BrowserState, params: { tabId: string }): Act
 
 export function historyOf(tab: Tab): HistoryEntry[] {
   return tab.entries;
+}
+
+/**
+ * A load the engine started never arrived: the user pressed Stop, or another
+ * navigation replaced it first. Chromium still shows the page it was on, so the
+ * history effect recorded when the load began is undone to match.
+ *
+ * - A new page (`returnToEntryId` absent) is removed: it was never shown, as
+ *   browsers do with a page that never loaded. If it was the current entry,
+ *   the marker moves back onto the page still on screen.
+ * - A Back or Forward (`returnToEntryId` set) moves the marker back to the page
+ *   it left, but only if the marker is still on the entry that was being
+ *   loaded. If anything moved it since, that later step stands.
+ *
+ * A request for an entry that is gone or no longer current changes nothing and
+ * still succeeds: the abort arrived after something superseded it.
+ */
+export function navigationAborted(
+  state: BrowserState,
+  params: {
+    tabId: string;
+    entryId: string;
+    returnToEntryId?: string;
+    restoreForward?: HistoryEntry[];
+  },
+): ActionResult {
+  const tab = state.tabs[params.tabId];
+  if (!tab) return { ok: false, reason: 'NO_SUCH_TAB' };
+  const index = tab.entries.findIndex((e) => e.id === params.entryId);
+  if (index === -1) return { ok: true, state, detail: { changed: false } };
+
+  const next = cloneState(state);
+  const t = next.tabs[tab.id];
+
+  if (params.returnToEntryId !== undefined) {
+    const back = t.entries.findIndex((e) => e.id === params.returnToEntryId);
+    if (t.currentIndex !== index || back === -1)
+      return { ok: true, state, detail: { changed: false } };
+    t.currentIndex = back;
+  } else {
+    const wasCurrentAndLast = index === t.currentIndex && index === t.entries.length - 1;
+    t.entries.splice(index, 1);
+    if (index <= t.currentIndex) t.currentIndex -= 1;
+    // Stopped, the page never cut anything: the forward branch it cut when
+    // the load began comes back, as in other browsers. Not when something
+    // else has happened since: then that later step decides.
+    if (wasCurrentAndLast && params.restoreForward?.length) {
+      const taken = new Set(Object.values(next.tabs).flatMap((x) => x.entries.map((e) => e.id)));
+      const back = params.restoreForward.filter((e) => e.tabId === t.id && !taken.has(e.id));
+      t.entries.push(...back.map((e) => ({ ...e })));
+    }
+  }
+
+  const current = t.entries[t.currentIndex];
+  t.title = current ? current.title : 'New Tab';
+  t.loadError = null;
+  t.isLoading = false;
+  return {
+    ok: true,
+    state: next,
+    detail: {
+      changed: true,
+      removed: params.returnToEntryId === undefined,
+      entryId: params.entryId,
+    },
+  };
 }

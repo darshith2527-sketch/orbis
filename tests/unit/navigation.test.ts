@@ -200,7 +200,11 @@ describe('navigation policies for non-address-bar sources', () => {
     e.dispatch({ type: 'NAVIGATED', url: 'a.com' });
     const before = structuredClone(activeTab(e.getState())!);
 
-    const { record } = e.dispatch({ type: 'NAVIGATION_FAILED', url: 'https://nope.invalid/', errorCode: -105 });
+    const { record } = e.dispatch({
+      type: 'NAVIGATION_FAILED',
+      url: 'https://nope.invalid/',
+      errorCode: -105,
+    });
 
     expect(record.action).toBe('NAVIGATION_FAILED');
     expect(record.outcome).toBe('OK');
@@ -265,7 +269,11 @@ describe('load errors', () => {
     const e = engine();
     e.dispatch({ type: 'NAVIGATED', url: 'a.com' });
     e.dispatch({ type: 'NAVIGATED', url: 'b.com' });
-    e.dispatch({ type: 'NAVIGATION_FAILED', url: 'https://b.com/', errorCode: '-102 ERR_CONNECTION_REFUSED' });
+    e.dispatch({
+      type: 'NAVIGATION_FAILED',
+      url: 'https://b.com/',
+      errorCode: '-102 ERR_CONNECTION_REFUSED',
+    });
     return e;
   }
 
@@ -292,5 +300,147 @@ describe('load errors', () => {
     const e = failed();
     e.dispatch(action);
     expect(activeTab(e.getState())!.loadError ?? null).toBeNull();
+  });
+});
+
+describe('a load that never arrived (Stop, or replaced by another navigation)', () => {
+  const B = 'https://a.com';
+  const setup = () => {
+    const e = new BrowserEngine(fakeClock());
+    for (const p of ['/a', '/b', '/d']) e.dispatch({ type: 'NAVIGATED', url: B + p });
+    return e;
+  };
+  const tab = (e: BrowserEngine) => activeTab(e.getState())!;
+  const paths = (e: BrowserEngine) => tab(e).entries.map((x) => new URL(x.url).pathname);
+  const last = (e: BrowserEngine) => tab(e).entries.at(-1)!.id;
+
+  it('Stop on a new page removes it; the page still on screen is current again', () => {
+    const e = setup();
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/slow` });
+    const slow = last(e);
+    const { record } = e.dispatch({ type: 'NAVIGATION_ABORTED', tabId: tab(e).id, entryId: slow });
+    expect(record.outcome).toBe('OK');
+    expect(record.validation.ok).toBe(true);
+    expect(paths(e)).toEqual(['/a', '/b', '/d']);
+    expect(tab(e).currentIndex).toBe(2);
+    expect(tab(e).title).toBe(tab(e).entries[2].title);
+    expect(tab(e).isLoading).toBe(false);
+  });
+
+  it('Stop on a page typed over a forward branch brings the branch back', () => {
+    const e = setup();
+    e.dispatch({ type: 'BACK' });
+    e.dispatch({ type: 'BACK' }); // on /a, with /b and /d ahead
+    const forward = tab(e).entries.slice(1);
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/slow` });
+    expect(paths(e)).toEqual(['/a', '/slow']);
+    const { record } = e.dispatch({
+      type: 'NAVIGATION_ABORTED',
+      tabId: tab(e).id,
+      entryId: last(e),
+      restoreForward: forward,
+    });
+    expect(record.validation.ok).toBe(true);
+    expect(paths(e)).toEqual(['/a', '/b', '/d']);
+    expect(tab(e).currentIndex).toBe(0);
+    expect(e.dispatch({ type: 'FORWARD' }).record.outcome).toBe('OK');
+  });
+
+  it('a page replaced before it arrived does not bring back the branch it cut', () => {
+    const e = setup();
+    e.dispatch({ type: 'BACK' });
+    const forward = tab(e).entries.slice(2);
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/slow` });
+    const slow = last(e);
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/e` });
+    e.dispatch({
+      type: 'NAVIGATION_ABORTED',
+      tabId: tab(e).id,
+      entryId: slow,
+      restoreForward: forward,
+    });
+    expect(paths(e)).toEqual(['/a', '/b', '/e']);
+  });
+
+  it('a page replaced by a newer one before it arrived is removed from behind it', () => {
+    const e = setup();
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/slow` });
+    const slow = last(e);
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/e` });
+    e.dispatch({ type: 'NAVIGATION_ABORTED', tabId: tab(e).id, entryId: slow });
+    expect(paths(e)).toEqual(['/a', '/b', '/d', '/e']);
+    expect(tab(e).currentIndex).toBe(3);
+  });
+
+  it('a page left by Back before it arrived is removed; the marker stays put', () => {
+    const e = setup();
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/slow` });
+    const slow = last(e);
+    e.dispatch({ type: 'BACK' });
+    e.dispatch({ type: 'NAVIGATION_ABORTED', tabId: tab(e).id, entryId: slow });
+    expect(paths(e)).toEqual(['/a', '/b', '/d']);
+    expect(tab(e).currentIndex).toBe(2);
+  });
+
+  it('the first page of a tab, stopped, leaves an empty tab', () => {
+    const e = new BrowserEngine(fakeClock());
+    e.dispatch({ type: 'NAVIGATED', url: `${B}/slow` });
+    e.dispatch({ type: 'NAVIGATION_ABORTED', tabId: tab(e).id, entryId: last(e) });
+    expect(tab(e).entries).toHaveLength(0);
+    expect(tab(e).currentIndex).toBe(-1);
+    expect(tab(e).title).toBe('New Tab');
+  });
+
+  it('a stopped Back returns the marker to the page it left', () => {
+    const e = setup();
+    const leaving = tab(e).entries[2].id;
+    e.dispatch({ type: 'BACK' });
+    const target = tab(e).entries[1].id;
+    e.dispatch({
+      type: 'NAVIGATION_ABORTED',
+      tabId: tab(e).id,
+      entryId: target,
+      returnToEntryId: leaving,
+    });
+    expect(paths(e)).toEqual(['/a', '/b', '/d']);
+    expect(tab(e).currentIndex).toBe(2);
+  });
+
+  it('a stopped Back changes nothing once the marker has moved on', () => {
+    const e = setup();
+    const leaving = tab(e).entries[2].id;
+    e.dispatch({ type: 'BACK' });
+    const target = tab(e).entries[1].id;
+    e.dispatch({ type: 'BACK' }); // a second Back replaced the first
+    const { record } = e.dispatch({
+      type: 'NAVIGATION_ABORTED',
+      tabId: tab(e).id,
+      entryId: target,
+      returnToEntryId: leaving,
+    });
+    expect(record.detail?.changed).toBe(false);
+    expect(tab(e).currentIndex).toBe(0);
+  });
+
+  it('an entry already gone changes nothing', () => {
+    const e = setup();
+    const { record } = e.dispatch({
+      type: 'NAVIGATION_ABORTED',
+      tabId: tab(e).id,
+      entryId: 'entry-999',
+    });
+    expect(record.outcome).toBe('OK');
+    expect(record.detail?.changed).toBe(false);
+    expect(paths(e)).toEqual(['/a', '/b', '/d']);
+  });
+
+  it('refuses a tab that does not exist', () => {
+    const e = setup();
+    const { record } = e.dispatch({
+      type: 'NAVIGATION_ABORTED',
+      tabId: 'tab-99',
+      entryId: 'entry-1',
+    });
+    expect(record.outcome).not.toBe('OK');
   });
 });

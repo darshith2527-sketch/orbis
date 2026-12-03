@@ -54,6 +54,53 @@ describe('IntentRegistry — the feedback-loop guard', () => {
   });
 });
 
+describe("IntentRegistry — never swallowing the page's own navigations", () => {
+  it('does not claim a different URL, even while an engine load is pending', () => {
+    // An engine load of /slow is in flight; the page meanwhile changes its
+    // #hash or pushState. That is the page's own navigation.
+    const r = new IntentRegistry(fakeClock());
+    r.expect('tab-1', 'load', 'https://a.com/slow');
+    expect(r.claim('tab-1', 'https://a.com/page#part2')).toBeNull();
+    expect(r.claim('tab-1', 'https://a.com/pushed')).toBeNull();
+    expect(r.pendingCount('tab-1')).toBe(1);
+  });
+
+  it('follows a redirect chain without leaving anything behind', () => {
+    const r = new IntentRegistry(fakeClock());
+    r.expect('tab-1', 'load', 'https://a.com/chain');
+    expect(r.retarget('tab-1', 'https://a.com/redir')).toBe(true);
+    expect(r.retarget('tab-1', 'https://a.com/b')).toBe(true);
+    expect(r.claim('tab-1', 'https://a.com/b')?.kind).toBe('load');
+    expect(r.pendingCount('tab-1')).toBe(0);
+    // So a link click that follows is the page's, not ours.
+    expect(r.claim('tab-1', 'https://a.com/links')).toBeNull();
+  });
+
+  it('reports a redirect of a navigation the page started as not ours', () => {
+    const r = new IntentRegistry(fakeClock());
+    expect(r.retarget('tab-1', 'https://a.com/b')).toBe(false);
+    r.expect('tab-1', 'reload', 'https://a.com/x');
+    expect(r.retarget('tab-1', 'https://a.com/b')).toBe(false);
+  });
+
+  it('hands back how to undo a load that never arrived', () => {
+    const r = new IntentRegistry(fakeClock());
+    r.expect('tab-1', 'load', 'https://a.com/slow', { entryId: 'entry-7' });
+    expect(r.claim('tab-1', 'https://a.com/slow')?.onAbort).toEqual({ entryId: 'entry-7' });
+  });
+
+  it('takes a cancelled load\'s expectation once, and not after it was claimed', () => {
+    const r = new IntentRegistry(fakeClock());
+    const stopped = r.expect('tab-1', 'load', 'https://a.com/slow', { entryId: 'entry-7' });
+    expect(r.take('tab-1', stopped.token)?.onAbort?.entryId).toBe('entry-7');
+    expect(r.take('tab-1', stopped.token)).toBeNull();
+
+    const arrived = r.expect('tab-1', 'load', 'https://a.com/ok');
+    r.claim('tab-1', 'https://a.com/ok');
+    expect(r.take('tab-1', arrived.token)).toBeNull();
+  });
+});
+
 describe('sameTarget', () => {
   it.each([
     ['https://a.com/x', 'https://a.com/x/', true],

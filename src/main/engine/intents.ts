@@ -1,3 +1,4 @@
+import type { HistoryEntry } from '../../shared/types';
 import type { Clock } from './clock';
 
 /**
@@ -33,12 +34,26 @@ export type IntentKind =
   /** Engine-driven reload: expected to produce a navigation with no history effect. */
   | 'reload';
 
+/**
+ * How to undo a load's history effect if it never arrives (Stop, or replaced
+ * by another navigation): see `navigationAborted` in navigation.ts.
+ */
+export interface AbortPlan {
+  /** The entry the load was for. */
+  entryId: string;
+  /** For Back and Forward: the entry the marker left, to return to. Absent for a new page. */
+  returnToEntryId?: string;
+  /** For a new page: the forward branch it cut, restored if it is stopped. */
+  restoreForward?: HistoryEntry[];
+}
+
 export interface NavigationIntent {
   token: string;
   tabId: string;
   kind: IntentKind;
   /** The URL the engine expects, when it knows it. Absent for history traversal. */
   url?: string;
+  onAbort?: AbortPlan;
   createdAt: number;
   expiresAt: number;
 }
@@ -50,10 +65,13 @@ export class IntentRegistry {
   private pending = new Map<string, NavigationIntent[]>();
   private seq = 0;
 
-  constructor(private clock: Clock, private ttlMs: number = INTENT_TTL_MS) {}
+  constructor(
+    private clock: Clock,
+    private ttlMs: number = INTENT_TTL_MS,
+  ) {}
 
   /** Register an engine-caused navigation before issuing it to Chromium. */
-  expect(tabId: string, kind: IntentKind, url?: string): NavigationIntent {
+  expect(tabId: string, kind: IntentKind, url?: string, onAbort?: AbortPlan): NavigationIntent {
     this.sweep();
     const now = this.clock.now();
     this.seq += 1;
@@ -62,6 +80,7 @@ export class IntentRegistry {
       tabId,
       kind,
       url,
+      onAbort,
       createdAt: now,
       expiresAt: now + this.ttlMs,
     };
@@ -75,10 +94,13 @@ export class IntentRegistry {
    * Ask whether an observed navigation was one the engine caused, consuming the
    * expectation if so.
    *
-   * Matching is deliberately forgiving about the URL: a server may normalise a
-   * trailing slash or redirect, so an engine-issued load that lands somewhere
-   * slightly different is still ours. It is strict about the tab and about
-   * consuming at most one expectation per event.
+   * An expectation with a URL claims only that URL (ignoring a trailing
+   * slash). It never claims a different one: while an engine load is pending,
+   * a link click, `#hash` change or pushState on the page is the page's own
+   * navigation and must be recorded. A redirect moves the expectation to the
+   * new URL instead (`retarget`). Only an expectation without a URL claims
+   * whatever arrives next. Strict about the tab, and consumes at most one
+   * expectation per event.
    */
   claim(tabId: string, url?: string): NavigationIntent | null {
     this.sweep();
@@ -87,12 +109,39 @@ export class IntentRegistry {
 
     let index = url ? list.findIndex((i) => i.url && sameTarget(i.url, url)) : -1;
     if (index === -1) index = list.findIndex((i) => !i.url);
-    if (index === -1) index = 0;
+    if (index === -1) return null;
 
     const [intent] = list.splice(index, 1);
     if (list.length === 0) this.pending.delete(tabId);
     else this.pending.set(tabId, list);
     return intent ?? null;
+  }
+
+  /**
+   * The engine's newest pending load in a tab was redirected: expect the new
+   * URL instead of the old one. Returns false when the tab has no pending
+   * load, which means the redirect belongs to a navigation the page started.
+   */
+  retarget(tabId: string, url: string): boolean {
+    this.sweep();
+    const list = this.pending.get(tabId);
+    const intent = list?.filter((i) => i.kind === 'load').at(-1);
+    if (!intent) return false;
+    intent.url = url;
+    return true;
+  }
+
+  /**
+   * Remove one expectation by its token, if it is still waiting: the load it
+   * stood for ended without arriving. Returns null if it was already claimed.
+   */
+  take(tabId: string, token: string): NavigationIntent | null {
+    const list = this.pending.get(tabId);
+    const index = list?.findIndex((i) => i.token === token) ?? -1;
+    if (!list || index === -1) return null;
+    const [intent] = list.splice(index, 1);
+    if (list.length === 0) this.pending.delete(tabId);
+    return intent;
   }
 
   /** Drop every expectation for a tab. Called when a tab closes. */
@@ -124,7 +173,8 @@ export function sameTarget(a: string, b: string): boolean {
   const norm = (s: string) => {
     try {
       const u = new URL(s);
-      const path = u.pathname.endsWith('/') && u.pathname !== '/' ? u.pathname.slice(0, -1) : u.pathname;
+      const path =
+        u.pathname.endsWith('/') && u.pathname !== '/' ? u.pathname.slice(0, -1) : u.pathname;
       return `${u.protocol}//${u.host}${path}${u.search}`;
     } catch {
       return s;

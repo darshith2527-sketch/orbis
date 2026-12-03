@@ -309,3 +309,51 @@ Verified live: Open Link in New Tab opened a background tab with the opener reco
 Duplicate and Close Other Tabs.
 
 249 tests.
+
+## Phase 2 verified end to end — 2026-12-04
+
+Every Phase 2 item was walked in the running app (Linux, Electron 45.6) against a local test site
+with redirects, a 20-second page, a 404 and new-tab links, plus example.com and a Google search.
+37 checks, all passing after the fixes below:
+
+| Area | Checked |
+| --- | --- |
+| Launch, real site, address bar | example.com typed into the address bar loads, title and address shown |
+| Search | Words in the address bar open a Google search |
+| Back, Forward | Toolbar Back twice, Forward once; the page on screen matches the engine each time |
+| Reload | Path and position unchanged; logged as RELOADED |
+| Forward cut | a, b, c, Back, Back, Forward, new page d → a, b, d |
+| Stop | Loading stops within a second; the stopped page is gone from the tab and from History; the address bar shows the page still on screen |
+| Replaced load | A slow page replaced by a newly typed address is dropped |
+| Stopped Back | Back to a slow page, then Stop: the marker returns to the page on screen |
+| Stopped over a forward branch | The cut forward branch comes back |
+| Redirects | 301 → 302 chain typed, and a redirect from a link click: only the final page is kept |
+| Same-page | `#hash` and pushState are recorded as steps |
+| Failures | DNS failure and refused connection show the error panel; a 404 shows the site's page |
+| Invalid input | Empty, `http://` and 5,000-character input refused, history untouched; `javascript:`, `file:`, `chrome:` searched for, never opened |
+| Tabs | New, switch by click, independent history, duplicate, close, the last tab refused |
+| Many tabs | 30 more tabs opened and loaded in 3.6 s; 19 closed in a row |
+| Log, validation | 207 records, contiguous; every action kind seen; validation passed after every action; Inspector 10/10 |
+| Unexpected closure | ORBIS killed with `kill -9`, relaunched: both tabs, full paths and positions restored, boot validation passed |
+| Crash | Page process crashed: "This page crashed" shown, Reload brings it back |
+
+**Fixed: leftover navigation expectations swallowed the page's own navigations.** After a
+redirect, or after Stop, an expectation was left waiting for up to 10 seconds and matched any URL.
+In that window a link click was mistaken for a redirect of ORBIS's own load (replacing the previous
+page in history), and `#hash` and pushState steps were not recorded at all. Now an expectation
+claims only its own URL, a redirect moves it instead of adding one, and a cancelled load takes its
+expectation away.
+
+**Fixed: Stop left a page that never loaded in history.** The engine records a typed address when
+the load starts. Stopped before the page arrived, that entry stayed: the address bar and Back were
+then one page off from the screen, and the page was listed in History. Electron 45 reports a
+stopped or replaced load only by rejecting `loadURL` (`ERR_FAILED` for Stop, `ERR_ABORTED` when
+replaced); no `did-fail-load` arrives. That rejection now dispatches a new engine action,
+`NAVIGATION_ABORTED`, which removes the page (or, for Back/Forward, returns the marker) and is
+logged and validated like every other action.
+
+A page typed over a forward branch cuts the branch when the load starts; stopped, the branch comes
+back (verified live: a, b, c, Back, Back, type a slow page, Stop → a, b, c with Forward available).
+A page replaced by a newer navigation does not bring it back: the newer one decides.
+
+267 tests.
