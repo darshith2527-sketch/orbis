@@ -148,8 +148,8 @@ delete, saved across restarts. Verified in the running app.
 | 🟡 | Separate development and production settings | Basic split on `app.isPackaged` |
 | ✅ | No development dependencies in the shipped app | |
 | ✅ | Name, identifier, version | `app.orbis.browser`, 0.1.0 |
-| ⬜ | Application icon | Uses Electron's default icon |
-| 🟡 | Application metadata | |
+| ✅ | Application icon | `build/icon.svg` (the ORBIS ring on a dark tile), rendered to `icon.png` and `icon.icns` by `npm run icon`. In the packaged macOS app |
+| ✅ | Application metadata | Name, id, version, author, category, licence, permission prompts |
 | ✅ | Works without Node.js or dev tools | Packaged build verified |
 | ✅ | Storage set up on a clean install | Verified on the packaged build |
 | 🟡 | Platform installers | macOS Apple Silicon `.dmg` only |
@@ -223,7 +223,7 @@ See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 
 1. Tab Groups
 2. Session Time Machine snapshots; Insights date ranges
-3. App icon; Linux and Windows installers (CI already builds the app on all three)
+3. Linux and Windows installers (CI already builds the app on all three)
 4. Update notice (unsigned macOS) and auto-update on Windows and Linux
 5. Split View, Focus Mode, AI Research Assistant
 6. Website and release

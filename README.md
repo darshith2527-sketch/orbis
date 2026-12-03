@@ -32,7 +32,10 @@ npm run dist:mac     # unsigned Apple Silicon .dmg into dist/
 ```
 
 The .dmg is ad-hoc signed, not notarized: on first open macOS blocks it. Right-click the app →
-Open, or allow it in System Settings → Privacy & Security.
+Open, or allow it in System Settings → Privacy & Security. Removing that step needs an Apple
+Developer Program membership (a Developer ID certificate); electron-builder then signs and
+notarizes automatically when `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are
+set. `npm run icon` regenerates the app icon from `build/icon.svg`.
 
 ## Environments
 
