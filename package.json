@@ -1,13 +1,14 @@
 {
   "name": "orbis",
   "version": "0.1.0",
-  "description": "ORBIS — The web, connected. A Chromium-powered desktop browser with its own navigation-history engine.",
+  "description": "ORBIS \u2014 The web, connected. A Chromium-powered desktop browser with its own navigation-history engine.",
   "private": true,
-  "type": "module",
+  "main": "./out/main/index.js",
   "scripts": {
+    "postinstall": "install-electron",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "preview": "electron-vite preview",
+    "start": "electron-vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

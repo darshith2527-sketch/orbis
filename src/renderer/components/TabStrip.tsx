@@ -1,63 +1,107 @@
-import { Plus, X } from 'lucide-react';
+import { Globe, Plus, X } from 'lucide-react';
 import type { BrowserState } from '../../shared/types';
+import { IconButton } from './ui';
+
+/**
+ * The tab strip.
+ *
+ * ORBIS tabs are flat-topped panels that merge into the toolbar below them,
+ * rather than the rounded trapezoids every other browser uses — the active tab
+ * reads as the same surface as the chrome it belongs to, with an accent hairline
+ * marking it. The strip scrolls horizontally rather than shrinking tabs to
+ * illegibility.
+ */
 
 interface Props {
   state: BrowserState;
   onSwitch: (tabId: string) => void;
   onClose: (tabId: string) => void;
   onNew: () => void;
+  /** The sidebar is collapsed, so the strip starts under the macOS window buttons. */
+  clearTrafficLights?: boolean;
 }
 
-export function TabStrip({ state, onSwitch, onClose, onNew }: Props) {
+export function TabStrip({ state, onSwitch, onClose, onNew, clearTrafficLights = false }: Props) {
   const onlyOne = state.tabOrder.length === 1;
 
   return (
-    <div className="flex h-9 shrink-0 items-stretch gap-1 border-b border-line bg-surface px-2">
+    <div
+      role="tablist"
+      aria-label="Open tabs"
+      className={[
+        'drag-region flex h-9 shrink-0 items-end gap-px overflow-x-auto bg-bg px-2 pt-1.5',
+        // The collapsed sidebar is 52px; the traffic lights need ~80px.
+        clearTrafficLights ? 'pl-[38px]' : '',
+      ].join(' ')}
+    >
       {state.tabOrder.map((id) => {
         const tab = state.tabs[id];
         if (!tab) return null;
         const active = state.activeTabId === id;
+        const current = tab.currentIndex >= 0 ? tab.entries[tab.currentIndex] : null;
+
         return (
           <div
             key={id}
+            role="tab"
+            aria-selected={active}
             className={[
-              'group flex min-w-0 max-w-[220px] flex-1 items-center gap-2 rounded-t-lg px-3 text-[12px]',
-              active ? 'bg-surface-2 text-text' : 'text-muted hover:bg-surface-2/60',
+              'no-drag group relative flex h-[30px] min-w-[120px] max-w-[200px] shrink-0 items-center gap-2 px-2.5',
+              'rounded-t-[8px] text-tiny',
+              active
+                ? 'bg-surface text-text'
+                : 'bg-transparent text-text-dim hover:bg-surface/60 hover:text-text',
             ].join(' ')}
           >
+            {/* The accent hairline is the only thing marking the active tab.
+                It is enough, and it keeps the strip quiet. */}
+            {active && (
+              <span
+                className="absolute inset-x-0 top-0 h-[2px] rounded-full bg-accent"
+                aria-hidden
+              />
+            )}
+
+            <span className="shrink-0 text-text-faint" aria-hidden>
+              {tab.isLoading ? (
+                <span className="block h-3 w-3 animate-spin rounded-full border border-line-strong border-t-accent" />
+              ) : (
+                <Globe size={12} />
+              )}
+            </span>
+
             <button
               type="button"
               className="min-w-0 flex-1 truncate text-left"
               onClick={() => onSwitch(id)}
-              title={tab.title}
+              title={current ? current.url : `${tab.title} — no page yet`}
             >
               {tab.title}
             </button>
-            {/* Hidden on the last tab rather than rendered and refused: the UI
-                should not offer an action it will reject. The handler guards it
+
+            {/* Hidden rather than rendered-and-refused on the last tab: the UI
+                does not offer an action it will reject. The handler guards it
                 anyway, so a bug in one layer cannot corrupt state. */}
             {!onlyOne && (
               <button
                 type="button"
                 aria-label={`Close ${tab.title}`}
-                className="rounded p-0.5 opacity-0 transition group-hover:opacity-100 hover:bg-line focus-visible:opacity-100"
                 onClick={() => onClose(id)}
+                className={[
+                  'grid h-4 w-4 shrink-0 place-items-center rounded-[4px] text-text-faint',
+                  'opacity-0 hover:bg-line hover:text-text group-hover:opacity-100 focus-visible:opacity-100',
+                ].join(' ')}
               >
-                <X size={12} />
+                <X size={11} />
               </button>
             )}
           </div>
         );
       })}
 
-      <button
-        type="button"
-        aria-label="New tab"
-        className="my-1 ml-1 grid w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
-        onClick={onNew}
-      >
+      <IconButton label="New tab" size="sm" onClick={onNew} className="no-drag mb-0.5 ml-1 shrink-0">
         <Plus size={14} />
-      </button>
+      </IconButton>
     </div>
   );
 }

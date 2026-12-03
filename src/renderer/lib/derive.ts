@@ -1,0 +1,286 @@
+import type { BrowserState, HistoryEntry, Tab } from '../../shared/types';
+
+/**
+ * Derivations over recorded engine state.
+ *
+ * Everything the internal pages display comes from here, and everything here is
+ * computed from data the engine actually recorded. Nothing is sampled, seeded
+ * or invented: if a page has nothing to show, these return empty and the view
+ * renders an empty state.
+ *
+ * Pure functions, so they are unit-tested without a browser.
+ */
+
+export interface EntryWithTab extends HistoryEntry {
+  tabTitle: string;
+}
+
+/** Every history entry across every tab, newest first. */
+export function allEntries(state: BrowserState): EntryWithTab[] {
+  const out: EntryWithTab[] = [];
+  for (const tabId of state.tabOrder) {
+    const tab = state.tabs[tabId];
+    if (!tab) continue;
+    for (const entry of tab.entries) out.push({ ...entry, tabTitle: tab.title });
+  }
+  return out.sort((a, b) => b.visitedAt - a.visitedAt);
+}
+
+export function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+export interface DomainCount {
+  domain: string;
+  count: number;
+}
+
+/** Visit counts per domain, busiest first. A repeat visit counts again. */
+export function domainCounts(entries: HistoryEntry[]): DomainCount[] {
+  const counts = new Map<string, number>();
+  for (const e of entries) {
+    const d = domainOf(e.url);
+    counts.set(d, (counts.get(d) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([domain, count]) => ({ domain, count }))
+    .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain));
+}
+
+/** How navigations were started. Reports only types actually present. */
+export function navigationTypeCounts(entries: HistoryEntry[]): { type: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const e of entries) counts.set(e.navigationType, (counts.get(e.navigationType) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([type, count]) => ({ type, count }))
+    .sort((a, b) => b.count - a.count);
+}
+
+export interface DayGroup {
+  key: string;
+  label: string;
+  entries: EntryWithTab[];
+}
+
+/** Entries bucketed by local calendar day, newest day first. */
+export function groupByDay(entries: EntryWithTab[], now = Date.now()): DayGroup[] {
+  const dayKey = (t: number) => {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const todayKey = dayKey(now);
+  const yesterdayKey = dayKey(now - 86_400_000);
+
+  const buckets = new Map<string, EntryWithTab[]>();
+  for (const e of entries) {
+    const k = dayKey(e.visitedAt);
+    const list = buckets.get(k) ?? [];
+    list.push(e);
+    buckets.set(k, list);
+  }
+
+  return [...buckets.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([key, list]) => ({
+      key,
+      label:
+        key === todayKey
+          ? 'Today'
+          : key === yesterdayKey
+            ? 'Yesterday'
+            : new Date(list[0].visitedAt).toLocaleDateString(undefined, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              }),
+      entries: list,
+    }));
+}
+
+export function formatTime(t: number): string {
+  return new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
+/* ------------------------------------------------------------------ *
+ * Visual History Map — navigation relationships between PAGES.
+ * ------------------------------------------------------------------ */
+
+export interface HistoryNode {
+  id: string;
+  url: string;
+  title: string;
+  index: number;
+  visitedAt: number;
+  navigationType: string;
+  isCurrent: boolean;
+  /** Reachable only by going Forward from where the marker stands. */
+  isAhead: boolean;
+}
+
+export interface HistoryEdge {
+  from: string;
+  to: string;
+  /** How the second page was reached from the first. */
+  via: string;
+}
+
+export interface HistoryGraph {
+  nodes: HistoryNode[];
+  edges: HistoryEdge[];
+}
+
+/**
+ * The navigation graph of one tab.
+ *
+ * Edges are real recorded transitions: entry *i* was followed by entry *i+1* in
+ * this tab's path, and the edge is labelled with how entry *i+1* was reached.
+ * No edge is inferred from page similarity, shared domain, or anything else —
+ * a connection here means the user actually made that navigation.
+ *
+ * Note what is honestly absent: once a forward branch is discarded by a new
+ * visit, it is gone from the engine, so it cannot appear here. This graph shows
+ * the path as it now stands, not every path ever walked.
+ */
+export function buildHistoryGraph(tab: Tab | null): HistoryGraph {
+  if (!tab || tab.entries.length === 0) return { nodes: [], edges: [] };
+
+  const nodes: HistoryNode[] = tab.entries.map((e, i) => ({
+    id: e.id,
+    url: e.url,
+    title: e.title,
+    index: i,
+    visitedAt: e.visitedAt,
+    navigationType: e.navigationType,
+    isCurrent: i === tab.currentIndex,
+    isAhead: i > tab.currentIndex,
+  }));
+
+  const edges: HistoryEdge[] = [];
+  for (let i = 0; i < tab.entries.length - 1; i += 1) {
+    edges.push({
+      from: tab.entries[i].id,
+      to: tab.entries[i + 1].id,
+      via: tab.entries[i + 1].navigationType,
+    });
+  }
+
+  return { nodes, edges };
+}
+
+/* ------------------------------------------------------------------ *
+ * Tab Relationship Map — parent/child relationships between TABS.
+ * This is a different graph with different meaning. A page-navigation
+ * graph and a tab-creation graph must never be merged.
+ * ------------------------------------------------------------------ */
+
+export interface TabNode {
+  id: string;
+  title: string;
+  depth: number;
+  entryCount: number;
+  isActive: boolean;
+  parentId?: string;
+}
+
+export interface TabGraph {
+  nodes: TabNode[];
+  edges: { from: string; to: string }[];
+  /** Tabs opened directly by the user, with no opener. */
+  roots: string[];
+}
+
+/**
+ * Which tab opened which.
+ *
+ * Built from `openerTabId`, recorded when a tab is created from a link with
+ * target=_blank, a window.open call, or any other tab-spawning navigation.
+ * A tab the user opened themselves has no opener and is a root.
+ */
+export function buildTabGraph(state: BrowserState): TabGraph {
+  const nodes: TabNode[] = [];
+  const edges: { from: string; to: string }[] = [];
+  const roots: string[] = [];
+
+  const depthOf = (tabId: string, seen = new Set<string>()): number => {
+    const tab = state.tabs[tabId];
+    if (!tab || !tab.openerTabId || seen.has(tabId)) return 0;
+    if (!state.tabs[tab.openerTabId]) return 0;
+    seen.add(tabId);
+    return 1 + depthOf(tab.openerTabId, seen);
+  };
+
+  for (const tabId of state.tabOrder) {
+    const tab = state.tabs[tabId];
+    if (!tab) continue;
+    const parentId = tab.openerTabId && state.tabs[tab.openerTabId] ? tab.openerTabId : undefined;
+    nodes.push({
+      id: tab.id,
+      title: tab.title,
+      depth: depthOf(tab.id),
+      entryCount: tab.entries.length,
+      isActive: state.activeTabId === tab.id,
+      parentId,
+    });
+    if (parentId) edges.push({ from: parentId, to: tab.id });
+    else roots.push(tab.id);
+  }
+
+  return { nodes, edges, roots };
+}
+
+/* ------------------------------------------------------------------ *
+ * Insights
+ * ------------------------------------------------------------------ */
+
+export interface Insights {
+  totalPages: number;
+  uniqueDomains: number;
+  openTabs: number;
+  actionsRecorded: number;
+  refusedActions: number;
+  topDomains: DomainCount[];
+  navigationTypes: { type: string; count: number }[];
+  busiestTab: { title: string; count: number } | null;
+  firstVisitAt: number | null;
+  lastVisitAt: number | null;
+}
+
+/**
+ * Insights computed only from what was recorded.
+ *
+ * Deliberately absent: time-on-site. The engine records when a page was visited
+ * but not when it was left, so any "time spent" figure would be a guess dressed
+ * as a measurement. It is omitted rather than estimated.
+ */
+export function buildInsights(state: BrowserState): Insights {
+  const entries = allEntries(state);
+  const domains = domainCounts(entries);
+
+  let busiest: { title: string; count: number } | null = null;
+  for (const tabId of state.tabOrder) {
+    const tab = state.tabs[tabId];
+    if (!tab) continue;
+    if (!busiest || tab.entries.length > busiest.count) {
+      busiest = { title: tab.title, count: tab.entries.length };
+    }
+  }
+
+  const times = entries.map((e) => e.visitedAt);
+
+  return {
+    totalPages: entries.length,
+    uniqueDomains: domains.length,
+    openTabs: state.tabOrder.length,
+    actionsRecorded: state.log.length,
+    refusedActions: state.log.filter((r) => r.outcome === 'REFUSED').length,
+    topDomains: domains.slice(0, 8),
+    navigationTypes: navigationTypeCounts(entries),
+    busiestTab: busiest && busiest.count > 0 ? busiest : null,
+    firstVisitAt: times.length ? Math.min(...times) : null,
+    lastVisitAt: times.length ? Math.max(...times) : null,
+  };
+}

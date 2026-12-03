@@ -24,6 +24,8 @@ const api = {
   closeTab: (tabId: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.closeTab, tabId),
   setViewBounds: (rect: Rect): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewBounds, rect),
+  setViewSuppressed: (value: boolean): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.setViewSuppressed, value),
 
   /** Subscribe to state pushes. Returns an unsubscribe function. */
   onStateChanged: (handler: (payload: StatePayload) => void): (() => void) => {

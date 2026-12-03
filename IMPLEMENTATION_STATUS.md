@@ -1,6 +1,6 @@
 # ORBIS — implementation status
 
-Last updated: 2026-12-03
+Last updated: 2026-12-03 (UI redesign)
 
 ## Verified
 
@@ -25,26 +25,84 @@ Also done: redirect/reload/same-document/failed-navigation policies with tests; 
 intent registry that prevents the feedback loop; secure Electron configuration; IPC payload
 validation; `window.open` becoming a managed tab with its opener recorded.
 
-## Not verified — honest gap
+## Real-machine verification — 2026-12-03, macOS
 
-**The Electron application has never been launched.** It was authored and type-checked in a headless
-Linux container, which cannot display a browser window. Everything in `src/main/`, `src/preload/`
-and `src/renderer/` is correct as far as the compiler and the engine tests can establish, and
-nothing more than that is claimed.
+The app has now been launched and driven on macOS. Checked in the live app (screenshots of the
+engine inspector, validator 10/10 and every logged action PASS throughout):
 
-What needs a real run on the target machine:
+- [x] `npm run dev` launches and the window appears
+- [x] Real websites render in the page area (Google, YouTube, example.com, iana.org)
+- [x] A → B → C → Back → Back → new visit: forward branch kept through Back and Reload, then
+      "discarded 2 ahead" on the new visit
+- [x] A link click records an entry with `navigationType: 'link'`
+- [x] A redirect during a link click appends one entry for the final URL (after the fix below)
+- [x] Reload leaves the forward branch intact and the loading state clears (after the fix below)
+- [x] New tab starts with its own empty history; switching tabs shows the right page and path
+- [x] Closing a tab that had loaded a page releases its renderer (process count 5 → 4)
+- [x] Start page shows real recent and most-visited data
 
-- [ ] `npm install && npm run dev` launches and the window appears
-- [ ] A real website renders inside the page area
-- [ ] The page area's bounds track the layout on resize, and the Chromium view lands in the hole
-- [ ] Switching tabs shows the right page (exactly one view visible)
-- [ ] The A → B → C → Back → Back → visit D sequence behaves as the tests say
-- [ ] A link click inside a page records an entry with `navigationType: 'link'`
-- [ ] A redirecting URL replaces rather than appends
-- [ ] Reload leaves the forward branch intact
-- [ ] `target=_blank` opens a managed tab with the opener recorded
-- [ ] Closing a tab releases its renderer process
+Bugs found and fixed:
+- **Link click + server redirect erased the previous page.** `did-redirect-navigation` fires before
+  commit; for a page-initiated navigation it replaced the page being left. Redirects now replace
+  only when an engine-initiated navigation is in flight (`view-manager.ts`).
+- **Spinner and Stop button stuck forever** after a reload or pushState that kept the title.
+  `isLoading` was only cleared by a title update. New `LOAD_STOPPED` action on `did-stop-loading`.
+- **Failed loads showed a blank black page.** Tabs now carry `loadError`; the native view is hidden
+  and an error panel offers Try again, plus an explicit "Try http:// (not secure)" for a failed
+  https:// URL. Bare hostnames still default to https:// with no silent downgrade — HTTP-only sites
+  such as info.cern.ch need that button. The failed entry stays in history.
+- **No window drag region** with `hiddenInset`. Tab strip and sidebar header are now drag regions.
+- **Traffic lights overlapped the ORBIS wordmark** (padding 70px → 86px).
+- **No single-instance lock** — a second launch shared the profile ("Database IO error").
+- **`target=_blank` opened an empty tab.** The new tab's load was claimed as engine-caused, but no
+  entry had been recorded. The visit is now recorded before the load (`setWindowOpenHandler`).
+- **Padlock shown on a failed https:// load**, and **dark page background** made unstyled sites
+  unreadable (now white, as in every browser).
+- **"Try http://" offered for DNS failures**, where it cannot help (-105, -106, -137).
+- **Collapsed sidebar:** traffic lights covered the first tab, and the live nav icons were squashed.
+
+Also verified live in the second round:
+
+- [x] Error panel: cert error (-201) and DNS failure (-105) show it; "Try http://" loads
+      info.cern.ch; Try again dispatches RELOADED; no http button for the DNS failure
+- [x] A second launch exits (code 0, under a second); the first window keeps the profile
+- [x] `target=_blank` opens a managed, active tab with the opener recorded; the Tab Relationship
+      Map shows the edge
+- [x] The page area's bounds track a layout change (sidebar collapse/expand)
+- [x] Collapsed sidebar: tab strip clears the traffic lights, nav icons evenly spaced
+
+Still needs a human hand:
+
+- [ ] Dragging the window by the tab strip — background clicks can't prove it
+- [ ] Resizing the window by hand (layout tracking itself is verified above)
 - [ ] Walk the full edge-case list in `README.md`
+
+## UI redesign — implemented
+
+A design system (`DESIGN.md`) plus a redesigned shell and six internal pages. The engine was not
+touched: all eight files in `src/main/engine/` are byte-identical to the verified build, confirmed
+by checksum.
+
+| Area | Status |
+| --- | --- |
+| Design tokens: surface ramp, accent, type scale, radii, motion | ✅ `src/renderer/styles/app.css` |
+| UI primitives: Button, IconButton, Panel, EmptyState, Badge, PlannedNotice, Stat, Meter | ✅ `components/ui/` |
+| Collapsible sidebar with live and planned destinations | ✅ |
+| Toolbar: four address-bar states, security indicator, Cmd/Ctrl+L | ✅ |
+| Tab strip: flat-topped tabs, accent hairline, loading spinner, overflow scroll | ✅ |
+| Engine inspector as a collapsible right rail | ✅ |
+| Start page — real recent and most-visited data | ✅ |
+| History page — real entries, day grouping, search | ✅ |
+| Visual History Map — real navigation edges, SVG | ✅ |
+| Tab Relationship Map — real opener relationships, distinct from the above | ✅ |
+| Browsing Insights — real counts, no time-on-site | ✅ |
+| Settings — two working toggles, engine and security facts | ✅ |
+| Keyboard shortcuts: Cmd/Ctrl+T, W, R, L, [, ] | ✅ written, not yet verified in the app |
+| Derivation layer unit-tested | ✅ 15 tests, 105 total passing |
+
+One main-process change was required and is documented: `setViewSuppressed`. The webpage is a native
+`WebContentsView` composited over the window, so it cannot be covered by DOM — opening an internal
+page has to hide it explicitly. The channel validates its payload like every other.
 
 ## Not implemented
 

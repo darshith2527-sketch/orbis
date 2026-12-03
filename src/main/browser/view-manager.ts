@@ -39,6 +39,15 @@ const SECURE_WEB_PREFERENCES = {
 export class ViewManager {
   private views = new Map<string, WebContentsView>();
   private bounds: Rect = { x: 0, y: 0, width: 0, height: 0 };
+  /**
+   * When an internal ORBIS page is on screen, every website view is hidden.
+   *
+   * The webpage is a native view composited over the window, not a DOM node, so
+   * it cannot be covered by rendering something on top of it — it has to be
+   * told to hide. Without this, opening History would leave the live page
+   * showing through where the page content should be.
+   */
+  private suppressed = false;
 
   constructor(private deps: ViewManagerDeps) {}
 
@@ -48,7 +57,10 @@ export class ViewManager {
     if (existing) return existing;
 
     const view = new WebContentsView({ webPreferences: { ...SECURE_WEB_PREFERENCES } });
-    view.setBackgroundColor('#0b0b0f');
+    // White, as in every browser: a page that sets no background of its own
+    // (most simple and older sites) assumes white and uses black text. The
+    // app's dark chrome colour here made such pages unreadable.
+    view.setBackgroundColor('#ffffff');
     this.views.set(tabId, view);
     this.deps.window.contentView.addChildView(view);
     view.setBounds(toRectangle(this.bounds));
@@ -99,9 +111,17 @@ export class ViewManager {
     // A server or client redirect of an in-flight navigation: replace the
     // current entry rather than appending, so no unreachable intermediate URL
     // is left in history.
+    //
+    // Only an engine-initiated navigation (address bar, Back, Forward, Reload)
+    // has an entry yet — the engine records it before issuing the load, and a
+    // pending intent marks it in flight. A page-initiated navigation (a link
+    // click) has no entry until it commits, so "the current entry" here is the
+    // page the user is leaving: replacing it would erase it from history. For
+    // those, ignore the redirect; did-navigate records the final URL as a link.
     wc.on('did-redirect-navigation', (_e, url, isInPlace, isMainFrame) => {
       if (!isMainFrame) return;
       if (engine.getState().activeTabId !== tabId) return;
+      if (engine.intents.pendingCount(tabId) === 0) return;
       // The redirect's own did-navigate will arrive shortly; claim it as ours so
       // it is not double-counted.
       engine.intents.expect(tabId, 'load', url);
@@ -124,6 +144,12 @@ export class ViewManager {
       onStateChanged();
     });
 
+    wc.on('did-stop-loading', () => {
+      if (!engine.getState().tabs[tabId]?.isLoading) return; // nothing to clear; keep the log quiet
+      engine.dispatch({ type: 'LOAD_STOPPED', tabId });
+      onStateChanged();
+    });
+
     wc.on('page-title-updated', (_e, title) => {
       engine.dispatch({ type: 'TITLE_UPDATED', tabId, title });
       onStateChanged();
@@ -132,11 +158,20 @@ export class ViewManager {
     // A target=_blank or window.open becomes a real tab of ours, with the
     // opener recorded — this is the data the Tab Relationship Map is built from.
     wc.setWindowOpenHandler(({ url }) => {
-      const { record } = engine.dispatch({ type: 'TAB_CREATED', openerTabId: tabId });
+      const { record } = engine.dispatch({ type: 'TAB_CREATED', openerTabId: tabId, activate: true });
       const newTabId = record.detail?.tabId as string | undefined;
       if (newTabId) {
         this.ensureView(newTabId);
-        this.loadInTab(newTabId, url);
+        // Record the visit before loading, exactly as the address bar does.
+        // loadInTab marks the load as engine-caused, so its did-navigate is
+        // claimed and skipped — without this entry the new tab stayed empty.
+        // A URL the engine refuses (about:blank, javascript:) leaves the tab
+        // empty and unloaded rather than loading something history can't hold.
+        const nav = engine.dispatch({ type: 'NAVIGATED', url, navigationType: 'link' });
+        if (nav.record.outcome === 'OK') {
+          const tab = engine.getState().tabs[newTabId];
+          this.loadInTab(newTabId, tab.entries[tab.currentIndex].url);
+        }
         this.showActive();
       }
       onStateChanged();
@@ -188,6 +223,12 @@ export class ViewManager {
     for (const view of this.views.values()) view.setBounds(r);
   }
 
+  /** Hide or show website content wholesale, for internal ORBIS pages. */
+  setSuppressed(value: boolean): void {
+    this.suppressed = value;
+    this.showActive();
+  }
+
   /** Exactly one view is visible: the active tab's, and only if it has a page. */
   showActive(): void {
     const state = this.deps.engine.getState();
@@ -195,7 +236,7 @@ export class ViewManager {
     for (const [tabId, view] of this.views.entries()) {
       const tab = state.tabs[tabId];
       const hasPage = !!tab && tab.currentIndex >= 0;
-      view.setVisible(tabId === activeId && hasPage);
+      view.setVisible(!this.suppressed && tabId === activeId && hasPage);
     }
   }
 

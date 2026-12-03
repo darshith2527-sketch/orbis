@@ -7,6 +7,7 @@ import { ViewManager } from './browser/view-manager';
 import {
   CHANNELS,
   isOptionalTabId,
+  isBool,
   isRect,
   isTabId,
   isUrlInput,
@@ -14,6 +15,7 @@ import {
   type StatePayload,
 } from '../shared/ipc';
 import type { LogRecord } from '../shared/types';
+import { resolveOmniboxInput } from '../shared/omnibox';
 
 /**
  * ORBIS main process.
@@ -120,7 +122,16 @@ function registerIpc(): void {
 
   ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown) => {
     if (!isUrlInput(raw)) return reply(false, 'INVALID_URL');
-    const { record } = engine!.dispatch({ type: 'NAVIGATED', url: raw, navigationType: 'address-bar' });
+    // What the user typed may be an address or a search. Resolving it here
+    // keeps the engine strict — only well-formed http(s) URLs enter history —
+    // while the address bar behaves like a browser's.
+    const resolved = resolveOmniboxInput(raw);
+    if (!resolved) return reply(false, 'INVALID_URL');
+    const { record } = engine!.dispatch({
+      type: 'NAVIGATED',
+      url: resolved.url,
+      navigationType: 'address-bar',
+    });
     lastRecord = record;
     if (record.outcome === 'OK') {
       const tab = activeTab(engine!.getState())!;
@@ -187,6 +198,14 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
+  // Internal ORBIS pages need the native webpage view out of the way; it
+  // cannot be covered by DOM, so it is hidden explicitly.
+  ipcMain.handle(CHANNELS.setViewSuppressed, (_e, value: unknown) => {
+    if (!isBool(value)) return reply(false, 'INVALID_ARGUMENT');
+    views!.setSuppressed(value);
+    return reply(true);
+  });
+
   // The renderer measures the hole it left for the webpage and reports it.
   ipcMain.handle(CHANNELS.setViewBounds, (_e, rect: unknown) => {
     if (!isRect(rect)) return reply(false, 'INVALID_BOUNDS');
@@ -196,7 +215,20 @@ function registerIpc(): void {
   });
 }
 
+// One ORBIS per profile. A second copy would share the same userData folder and
+// corrupt Chromium's storage ("Database IO error"); focus the first one instead.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!window) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+}
+
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return;
   registerIpc();
   createWindow();
 

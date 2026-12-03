@@ -23,6 +23,7 @@ export const CHANNELS = {
   switchTab: 'orbis:switch-tab',
   closeTab: 'orbis:close-tab',
   setViewBounds: 'orbis:set-view-bounds',
+  setViewSuppressed: 'orbis:set-view-suppressed',
   // main -> renderer, broadcast
   stateChanged: 'orbis:state-changed',
 } as const;
@@ -70,6 +71,10 @@ export function isRect(v: unknown): v is Rect {
     (width as number) <= 20000 &&
     (height as number) <= 20000
   );
+}
+
+export function isBool(v: unknown): v is boolean {
+  return typeof v === 'boolean';
 }
 
 export function isOptionalTabId(v: unknown): v is string | undefined {

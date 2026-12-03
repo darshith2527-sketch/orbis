@@ -61,6 +61,7 @@ export function visit(
   t.currentIndex = t.entries.length - 1;
   t.title = entry.title;
   t.isLoading = true;
+  t.loadError = null;
 
   return { ok: true, state: next, detail: { url: entry.url, discardedCount: Math.max(0, discarded) } };
 }
@@ -96,6 +97,7 @@ export function redirect(
   target.visitedAt = clock.now();
   target.navigationType = 'redirect';
   t.title = target.title;
+  t.loadError = null;
 
   return { ok: true, state: next, detail: { from, to: target.url, replaced: true } };
 }
@@ -113,6 +115,7 @@ export function back(state: BrowserState): ActionResult {
   t.currentIndex = from - 1;
   t.title = t.entries[t.currentIndex].title;
   t.isLoading = true;
+  t.loadError = null;
 
   return { ok: true, state: next, detail: { from, to: t.currentIndex } };
 }
@@ -130,6 +133,7 @@ export function forward(state: BrowserState): ActionResult {
   t.currentIndex = from + 1;
   t.title = t.entries[t.currentIndex].title;
   t.isLoading = true;
+  t.loadError = null;
 
   return { ok: true, state: next, detail: { from, to: t.currentIndex } };
 }
@@ -149,6 +153,7 @@ export function reload(state: BrowserState): ActionResult {
 
   const next = cloneState(state);
   next.tabs[tab.id].isLoading = true;
+  next.tabs[tab.id].loadError = null;
 
   return { ok: true, state: next, detail: { url: entry.url } };
 }
@@ -169,6 +174,12 @@ export function navigationFailed(
 
   const next = cloneState(state);
   next.tabs[tab.id].isLoading = false;
+  // Kept until the tab's next navigation, so the UI can explain the blank page.
+  // History is untouched: the failed entry stays, as in every mainstream browser.
+  next.tabs[tab.id].loadError = {
+    url: params.url,
+    code: params.errorCode === undefined ? null : String(params.errorCode),
+  };
 
   return { ok: true, state: next, detail: { url: params.url, errorCode: params.errorCode ?? null } };
 }
@@ -190,6 +201,21 @@ export function updateTitle(state: BrowserState, params: { tabId: string; title:
   t.isLoading = false;
 
   return { ok: true, state: next, detail: { tabId: params.tabId, title } };
+}
+
+/**
+ * Chromium finished loading the tab (did-stop-loading). This — not a title
+ * change — is what ends the loading state: a reload, a pushState or a page with
+ * no <title> never fires a title update, and the spinner would never stop.
+ * History is untouched.
+ */
+export function loadStopped(state: BrowserState, params: { tabId: string }): ActionResult {
+  const tab = state.tabs[params.tabId];
+  if (!tab) return { ok: false, reason: 'NO_SUCH_TAB' };
+
+  const next = cloneState(state);
+  next.tabs[params.tabId].isLoading = false;
+  return { ok: true, state: next, detail: { tabId: params.tabId } };
 }
 
 export function historyOf(tab: Tab): HistoryEntry[] {

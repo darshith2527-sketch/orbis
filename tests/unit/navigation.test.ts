@@ -230,3 +230,67 @@ describe('navigation policies for non-address-bar sources', () => {
     expect(currentEntry(t)!.title).toBe('Real Page Title');
   });
 });
+
+describe('loading state', () => {
+  // Regression: isLoading used to clear only on a title update, so a reload of
+  // an unchanged page left the spinner and Stop button up forever.
+  it('clears on LOAD_STOPPED after a reload that changes no title, leaving history intact', () => {
+    const e = engine();
+    e.dispatch({ type: 'NAVIGATED', url: 'a.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'b.com' });
+    e.dispatch({ type: 'BACK' });
+    const tabId = e.getState().activeTabId!;
+    e.dispatch({ type: 'TITLE_UPDATED', tabId, title: 'A' });
+    e.dispatch({ type: 'RELOADED' });
+    expect(activeTab(e.getState())!.isLoading).toBe(true);
+
+    const { record } = e.dispatch({ type: 'LOAD_STOPPED', tabId });
+
+    const t = activeTab(e.getState())!;
+    expect(record.outcome).toBe('OK');
+    expect(t.isLoading).toBe(false);
+    expect(urlsOf(e)).toEqual(['a.com', 'b.com']);
+    expect(t.currentIndex).toBe(0);
+  });
+
+  it('refuses LOAD_STOPPED for a tab that does not exist', () => {
+    const e = engine();
+    const { record } = e.dispatch({ type: 'LOAD_STOPPED', tabId: 'no-such-tab' });
+    expect(record.outcome).toBe('REFUSED');
+  });
+});
+
+describe('load errors', () => {
+  function failed() {
+    const e = engine();
+    e.dispatch({ type: 'NAVIGATED', url: 'a.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'b.com' });
+    e.dispatch({ type: 'NAVIGATION_FAILED', url: 'https://b.com/', errorCode: '-102 ERR_CONNECTION_REFUSED' });
+    return e;
+  }
+
+  it('records the failure on the tab and leaves history untouched', () => {
+    const e = failed();
+    const t = activeTab(e.getState())!;
+    expect(t.loadError).toEqual({ url: 'https://b.com/', code: '-102 ERR_CONNECTION_REFUSED' });
+    expect(t.isLoading).toBe(false);
+    expect(urlsOf(e)).toEqual(['a.com', 'b.com']);
+    expect(t.currentIndex).toBe(1);
+  });
+
+  it('survives the did-stop-loading that Chromium fires after a failure', () => {
+    const e = failed();
+    e.dispatch({ type: 'LOAD_STOPPED', tabId: e.getState().activeTabId! });
+    expect(activeTab(e.getState())!.loadError).not.toBeNull();
+  });
+
+  it.each([
+    ['a new visit', { type: 'NAVIGATED', url: 'c.com' } as const],
+    ['Back', { type: 'BACK' } as const],
+    ['Reload', { type: 'RELOADED' } as const],
+  ])('is cleared by %s', (_name, action) => {
+    const e = failed();
+    e.dispatch(action);
+    expect(activeTab(e.getState())!.loadError ?? null).toBeNull();
+  });
+});

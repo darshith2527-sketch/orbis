@@ -44,9 +44,18 @@ export interface Tab {
   entries: HistoryEntry[];
   currentIndex: number;
   isLoading: boolean;
+  /** The last load failure, cleared by the tab's next navigation. Absent on old states. */
+  loadError?: LoadError | null;
   /** The tab this one was opened from. Feeds the Tab Relationship Map. */
   openerTabId?: string;
   createdAt: number;
+}
+
+/** Why the current page is blank: Chromium could not load it. */
+export interface LoadError {
+  url: string;
+  /** Chromium's code and description, e.g. "-102 ERR_CONNECTION_REFUSED". */
+  code: string | null;
 }
 
 /** A recorded parent-child relationship between two tabs. */
@@ -66,7 +75,8 @@ export type ActionType =
   | 'TAB_CREATED'
   | 'TAB_SWITCHED'
   | 'TAB_CLOSED'
-  | 'TITLE_UPDATED';
+  | 'TITLE_UPDATED'
+  | 'LOAD_STOPPED';
 
 export type Outcome = 'OK' | 'REFUSED' | 'ROLLED_BACK';
 

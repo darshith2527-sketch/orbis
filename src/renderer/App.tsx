@@ -1,22 +1,35 @@
+import { PanelRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserState, LogRecord } from '../shared/types';
+import { Sidebar } from './components/Sidebar';
 import { TabStrip } from './components/TabStrip';
 import { Toolbar } from './components/Toolbar';
 import { PageArea } from './components/PageArea';
 import { Inspector } from './components/Inspector';
-import { ValidationBadge } from './components/ValidationBadge';
+import { IconButton } from './components/ui';
+import { StartPage } from './pages/StartPage';
+import { HistoryPage } from './pages/HistoryPage';
+import { VisualHistoryPage } from './pages/VisualHistoryPage';
+import { TabMapPage } from './pages/TabMapPage';
+import { InsightsPage } from './pages/InsightsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { isInternal, type Destination } from './lib/destinations';
 
 /**
  * The only stateful component.
  *
- * It holds the mirrored engine state and passes it down; every other component
- * is a pure function of props. No navigation state lives in a child — if one
- * had a useState holding history, the architecture would be broken.
+ * It mirrors engine state and holds view-local preferences (which destination
+ * is showing, whether the rails are open). Every other component is a pure
+ * function of props. No navigation state lives in a child — if one held
+ * history, the architecture would be broken.
  */
 export function App() {
   const [state, setState] = useState<BrowserState | null>(null);
   const [lastRecord, setLastRecord] = useState<LogRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [destination, setDestination] = useState<Destination>('start');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
   const errorTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -33,10 +46,9 @@ export function App() {
   const flash = useCallback((reason: string) => {
     setError(reason);
     if (errorTimer.current) window.clearTimeout(errorTimer.current);
-    errorTimer.current = window.setTimeout(() => setError(null), 2600);
+    errorTimer.current = window.setTimeout(() => setError(null), 3000);
   }, []);
 
-  /** Every command goes through here, so a refusal always surfaces the same way. */
   const run = useCallback(
     async (fn: () => Promise<{ ok: boolean; reason?: string }>) => {
       const reply = await fn();
@@ -46,54 +58,193 @@ export function App() {
     [flash],
   );
 
+  /** Navigating always returns to the web view — that is where the page lands. */
+  const navigate = useCallback(
+    async (url: string) => {
+      const reply = await run(() => window.orbis.navigate(url));
+      if (reply.ok) setDestination('web');
+      return reply;
+    },
+    [run],
+  );
+
   const activeTab = useMemo(() => {
     if (!state?.activeTabId) return null;
     return state.tabs[state.activeTabId] ?? null;
   }, [state]);
 
+  // The webpage is a native view, so it cannot be covered by DOM. Showing an
+  // internal page means explicitly telling the main process to hide it. A failed
+  // load leaves that view blank, so it is hidden then too, uncovering the error
+  // panel PageArea draws underneath.
+  const loadError = activeTab?.loadError ?? null;
+  useEffect(() => {
+    void window.orbis.setViewSuppressed(isInternal(destination) || !!loadError);
+  }, [destination, loadError]);
+
+  // Keyboard shortcuts. Cmd/Ctrl+L lives in the Toolbar, next to the input it
+  // focuses.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      const key = e.key.toLowerCase();
+      if (key === 't') {
+        e.preventDefault();
+        void run(() => window.orbis.newTab());
+        setDestination('start');
+      } else if (key === 'w') {
+        e.preventDefault();
+        if (state?.activeTabId) void run(() => window.orbis.closeTab(state.activeTabId!));
+      } else if (key === 'r') {
+        e.preventDefault();
+        void run(() => window.orbis.reload());
+      } else if (key === '[') {
+        e.preventDefault();
+        void run(() => window.orbis.back());
+      } else if (key === ']') {
+        e.preventDefault();
+        void run(() => window.orbis.forward());
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [run, state?.activeTabId]);
+
   if (!state) {
-    return <div className="grid h-full place-items-center text-muted">Starting ORBIS…</div>;
+    return (
+      <div className="grid h-full place-items-center bg-bg text-tiny text-text-faint">
+        Starting ORBIS…
+      </div>
+    );
   }
 
   const canBack = !!activeTab && activeTab.currentIndex > 0;
   const canForward =
-    !!activeTab && activeTab.currentIndex >= 0 && activeTab.currentIndex < activeTab.entries.length - 1;
+    !!activeTab &&
+    activeTab.currentIndex >= 0 &&
+    activeTab.currentIndex < activeTab.entries.length - 1;
   const current =
     activeTab && activeTab.currentIndex >= 0 ? activeTab.entries[activeTab.currentIndex] : null;
 
   return (
-    <div className="flex h-full flex-col bg-ink">
-      <header className="flex h-10 shrink-0 items-center gap-3 border-b border-line px-4 pl-20">
-        <span className="text-[13px] font-semibold tracking-[0.18em] text-text">ORBIS</span>
-        <span className="text-[11px] text-muted">The web, connected.</span>
-        <div className="ml-auto">
-          <ValidationBadge record={lastRecord} />
-        </div>
-      </header>
-
-      <TabStrip
+    <div className="flex h-full bg-bg">
+      <Sidebar
         state={state}
-        onSwitch={(id) => void run(() => window.orbis.switchTab(id))}
-        onClose={(id) => void run(() => window.orbis.closeTab(id))}
-        onNew={() => void run(() => window.orbis.newTab())}
+        active={destination}
+        collapsed={sidebarCollapsed}
+        onNavigate={setDestination}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
-      <Toolbar
-        currentUrl={current?.url ?? ''}
-        canBack={canBack}
-        canForward={canForward}
-        isLoading={activeTab?.isLoading ?? false}
-        error={error}
-        onBack={() => void run(() => window.orbis.back())}
-        onForward={() => void run(() => window.orbis.forward())}
-        onReload={() => void run(() => window.orbis.reload())}
-        onStop={() => void run(() => window.orbis.stop())}
-        onNavigate={(url) => void run(() => window.orbis.navigate(url))}
-      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TabStrip
+          state={state}
+          clearTrafficLights={sidebarCollapsed}
+          onSwitch={(id) => {
+            void run(() => window.orbis.switchTab(id));
+            setDestination('web');
+          }}
+          onClose={(id) => void run(() => window.orbis.closeTab(id))}
+          onNew={() => {
+            void run(() => window.orbis.newTab());
+            setDestination('start');
+          }}
+        />
 
-      <div className="flex min-h-0 flex-1">
-        <PageArea hasPage={!!current} />
-        <Inspector state={state} activeTab={activeTab} />
+        <div className="flex items-center gap-1 bg-surface pr-2">
+          <div className="min-w-0 flex-1">
+            <Toolbar
+              currentUrl={current?.url ?? ''}
+              canBack={canBack}
+              canForward={canForward}
+              isLoading={activeTab?.isLoading ?? false}
+              loadFailed={!!loadError}
+              error={error}
+              showingInternalPage={isInternal(destination)}
+              onBack={() => {
+                void run(() => window.orbis.back());
+                setDestination('web');
+              }}
+              onForward={() => {
+                void run(() => window.orbis.forward());
+                setDestination('web');
+              }}
+              onReload={() => void run(() => window.orbis.reload())}
+              onStop={() => void run(() => window.orbis.stop())}
+              onNavigate={(url) => void navigate(url)}
+              onNewTab={() => {
+                void run(() => window.orbis.newTab());
+                setDestination('start');
+              }}
+            />
+          </div>
+          <IconButton
+            label={inspectorOpen ? 'Hide engine inspector' : 'Show engine inspector'}
+            active={inspectorOpen}
+            onClick={() => setInspectorOpen((o) => !o)}
+          >
+            <PanelRight size={15} />
+          </IconButton>
+        </div>
+
+        <div className="flex min-h-0 flex-1">
+          <main className="relative flex min-w-0 flex-1 bg-sunken">
+            {/* `flex` matters: PageArea sizes itself with flex-1, and in a block
+                parent that does nothing — it would collapse to zero height when the
+                tab has a page (no DOM content) and report a 0px rect, leaving the
+                Chromium view invisible. */}
+            {/* PageArea stays mounted so it keeps reporting its bounds; the
+                internal page renders over it and the native view is hidden. */}
+            <PageArea
+              hasPage={!!current}
+              loadError={loadError}
+              onRetry={() => void run(() => window.orbis.reload())}
+              onNavigate={(url) => void navigate(url)}
+            />
+            {isInternal(destination) && (
+              <div className="absolute inset-0 overflow-hidden bg-bg">
+                {destination === 'start' && (
+                  <StartPage state={state} onNavigate={(u) => void navigate(u)} onGo={setDestination} />
+                )}
+                {destination === 'history' && (
+                  <HistoryPage state={state} onOpen={(u) => void navigate(u)} />
+                )}
+                {destination === 'visual-history' && (
+                  <VisualHistoryPage state={state} onOpen={(u) => void navigate(u)} />
+                )}
+                {destination === 'tab-map' && (
+                  <TabMapPage
+                    state={state}
+                    onSwitch={(id) => {
+                      void run(() => window.orbis.switchTab(id));
+                      setDestination('web');
+                    }}
+                  />
+                )}
+                {destination === 'insights' && <InsightsPage state={state} />}
+                {destination === 'settings' && (
+                  <SettingsPage
+                    state={state}
+                    sidebarCollapsed={sidebarCollapsed}
+                    inspectorOpen={inspectorOpen}
+                    onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
+                    onToggleInspector={() => setInspectorOpen((o) => !o)}
+                  />
+                )}
+              </div>
+            )}
+          </main>
+
+          {inspectorOpen && (
+            <Inspector
+              state={state}
+              activeTab={activeTab}
+              lastRecord={lastRecord}
+              onClose={() => setInspectorOpen(false)}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

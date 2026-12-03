@@ -1,15 +1,28 @@
 import { useEffect, useRef } from 'react';
-import { Compass } from 'lucide-react';
+import { Compass, WifiOff } from 'lucide-react';
+import type { LoadError } from '../../shared/types';
+import { Button } from './ui';
 
 /**
- * The hole the Chromium view sits in.
+ * The region the Chromium view occupies.
  *
- * The webpage is a separate WebContentsView composited over the window, not a
- * DOM node, so this component's only job is to measure its own rectangle and
- * tell the main process where to put the page. The empty state renders behind
- * that rectangle and is simply uncovered when the tab has no page.
+ * The webpage is a native view composited over the window, not a DOM node, so
+ * this component's only job is to measure its own rectangle and tell the main
+ * process where to put the page. The empty state renders behind that rectangle
+ * and is uncovered when the tab has no page. The error panel works the same
+ * way: App hides the native view while the active tab has a load error.
  */
-export function PageArea({ hasPage }: { hasPage: boolean }) {
+export function PageArea({
+  hasPage,
+  loadError,
+  onRetry,
+  onNavigate,
+}: {
+  hasPage: boolean;
+  loadError: LoadError | null;
+  onRetry: () => void;
+  onNavigate: (url: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,19 +50,82 @@ export function PageArea({ hasPage }: { hasPage: boolean }) {
   }, []);
 
   return (
-    <div ref={ref} className="relative min-w-0 flex-1 bg-ink">
-      {!hasPage && (
+    <div ref={ref} className="relative min-w-0 flex-1 bg-sunken">
+      {loadError && <LoadErrorPanel error={loadError} onRetry={onRetry} onNavigate={onNavigate} />}
+      {!hasPage && !loadError && (
         <div className="grid h-full place-items-center">
           <div className="max-w-sm text-center">
-            <Compass size={28} className="mx-auto mb-3 text-muted/60" />
-            <p className="text-[13px] text-text">This tab is empty</p>
-            <p className="mt-1 text-[12px] text-muted">
-              Type a web address above to start browsing. This tab keeps its own history,
-              separate from every other tab.
+            <Compass size={26} className="mx-auto mb-3 text-text-faint/60" aria-hidden />
+            <p className="text-small text-text">This tab is empty</p>
+            <p className="mt-1 text-tiny leading-relaxed text-text-faint">
+              Type a web address above to start browsing. This tab keeps its own history, separate
+              from every other tab.
             </p>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Chromium net errors that switching to http:// cannot fix. */
+const HTTP_CANNOT_HELP = new Set([
+  -105, // ERR_NAME_NOT_RESOLVED
+  -106, // ERR_INTERNET_DISCONNECTED
+  -137, // ERR_NAME_RESOLUTION_FAILED
+]);
+
+/**
+ * Shown when Chromium could not load the page. For an https:// address that
+ * failed, plain http:// is offered as an explicit choice — never a silent
+ * downgrade, so the user always knows when a connection is unencrypted.
+ */
+function LoadErrorPanel({
+  error,
+  onRetry,
+  onNavigate,
+}: {
+  error: LoadError;
+  onRetry: () => void;
+  onNavigate: (url: string) => void;
+}) {
+  let host = error.url;
+  try {
+    host = new URL(error.url).host;
+  } catch {
+    /* keep the raw URL */
+  }
+  // Plain http:// can only help when the server exists but https failed (bad
+  // certificate, closed port). It can't fix a name that doesn't resolve or a
+  // machine that is offline, so it isn't offered for those.
+  const chromiumCode = Number.parseInt(error.code ?? '', 10);
+  const httpCannotHelp = HTTP_CANNOT_HELP.has(chromiumCode);
+  const httpUrl =
+    error.url.startsWith('https://') && !httpCannotHelp
+      ? `http://${error.url.slice('https://'.length)}`
+      : null;
+
+  return (
+    <div className="grid h-full place-items-center px-4">
+      <div className="max-w-md text-center">
+        <WifiOff size={26} className="mx-auto mb-3 text-text-faint/60" aria-hidden />
+        <p className="text-small text-text">{host} couldn&apos;t be reached</p>
+        <p className="selectable mt-1 break-all text-tiny leading-relaxed text-text-faint">{error.url}</p>
+        {error.code && <p className="mt-2 font-mono text-tiny text-text-faint">{error.code}</p>}
+        <div className="mt-4 flex justify-center gap-2">
+          <Button variant="accent" onClick={onRetry}>
+            Try again
+          </Button>
+          {httpUrl && (
+            <Button
+              onClick={() => onNavigate(httpUrl)}
+              title="Opens the site over an unencrypted connection"
+            >
+              Try http:// (not secure)
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

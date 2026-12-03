@@ -30,6 +30,7 @@ export type Action =
   | { type: 'RELOADED' }
   | { type: 'NAVIGATION_FAILED'; url: string; errorCode?: string | number }
   | { type: 'TITLE_UPDATED'; tabId: string; title: string }
+  | { type: 'LOAD_STOPPED'; tabId: string }
   | { type: 'TAB_CREATED'; openerTabId?: string; activate?: boolean }
   | { type: 'TAB_SWITCHED'; tabId: string }
   | { type: 'TAB_CLOSED'; tabId: string };
@@ -54,6 +55,7 @@ function actedTabOf(state: BrowserState, action: Action): string | null {
     case 'TAB_SWITCHED':
     case 'TAB_CLOSED':
     case 'TITLE_UPDATED':
+    case 'LOAD_STOPPED':
       return action.tabId;
     case 'TAB_CREATED':
       return null;
@@ -161,6 +163,8 @@ export class BrowserEngine {
         return nav.navigationFailed(state, { url: action.url, errorCode: action.errorCode });
       case 'TITLE_UPDATED':
         return nav.updateTitle(state, { tabId: action.tabId, title: action.title });
+      case 'LOAD_STOPPED':
+        return nav.loadStopped(state, { tabId: action.tabId });
       case 'TAB_CREATED':
         return tabsOps.openTab(
           state,
