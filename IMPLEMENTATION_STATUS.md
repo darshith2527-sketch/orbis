@@ -437,3 +437,14 @@ as expected; selecting Application software listed Web browser as came-from and 
 went-to; Focus left exactly the hub, the site and its four connected pages; Open page loaded the page
 and switched to it (for a slow page, the switch waits for the load); Today range and edge toggles
 applied. Not driven: a real trackpad pinch (handled as ctrl+wheel).
+
+## Start page orb — 2026-12-04
+
+`ParticleOrb`: a slowly turning sphere of 7,000 points on a 2D canvas, in the theme's own colours
+(read from the CSS tokens), with ribbons of light (the contour lines of two drifting wave fields
+on the surface) and a bright rim. Sits behind the ORBIS wordmark on the Start page only; quieter
+across the band where the wordmark and tagline sit. Leans slightly toward the mouse and brightens
+on the side facing it, easing back when the pointer leaves. Stops while the page is hidden or
+scrolled away; with Reduce Motion on, one still frame and no mouse reaction. Inspired by a
+reference clip, but drawn in code rather than embedding a video: sharp at any size, on-brand
+colours, no licensing question. Measured in the running app: 121 fps with the orb, 119 without.

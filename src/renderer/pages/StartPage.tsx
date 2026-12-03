@@ -19,6 +19,7 @@ import { dailyVisits, domainOf, recentSites, type DayCount } from '../lib/derive
 import type { Destination } from '../lib/destinations';
 import { useVisits } from '../lib/useVisits';
 import { OrbisLogo, SiteIcon } from '../components/Brand';
+import { ParticleOrb } from '../components/ParticleOrb';
 import { WS_DOT } from '../components/WorkspaceSwitcher';
 
 /**
@@ -73,12 +74,19 @@ export function StartPage({
         {state.workspaces[state.activeWorkspaceId]?.name}
       </div>
 
-      <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-8 pb-10 pt-[clamp(48px,9vh,96px)]">
-        <div className="flex items-center gap-4">
-          <OrbisLogo size={64} />
-          <h1 className="text-hero font-light leading-none tracking-[0.22em] text-text">ORBIS</h1>
+      <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-8 pb-10 pt-[clamp(96px,16vh,168px)]">
+        <div className="relative flex flex-col items-center">
+          <ParticleOrb className="pointer-events-none absolute left-1/2 top-1/2 h-[clamp(300px,40vh,440px)] w-[clamp(300px,40vh,440px)] -translate-x-1/2 -translate-y-1/2" />
+          <div className="relative flex items-center gap-4">
+            <OrbisLogo size={64} />
+            <h1 className="text-hero font-light leading-none tracking-[0.22em] text-text [text-shadow:0_2px_24px_var(--color-bg)]">
+              ORBIS
+            </h1>
+          </div>
+          <p className="relative mt-3 text-lg text-text-dim [text-shadow:0_1px_12px_var(--color-bg)]">
+            The web, connected.
+          </p>
         </div>
-        <p className="mt-3 text-lg text-text-dim">The web, connected.</p>
 
         <form
           onSubmit={(e) => {
