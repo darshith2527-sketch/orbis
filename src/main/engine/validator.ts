@@ -1,0 +1,157 @@
+import type {
+  BrowserState,
+  InvariantFailure,
+  InvariantId,
+  ValidationResult,
+} from '../../shared/types';
+import { activeTab, currentEntry } from './state';
+
+/**
+ * The consistency validator.
+ *
+ * A pure function of state, which is what lets it be tested against hand-built
+ * corrupt states the UI cannot produce. It reports; it never repairs. A
+ * self-healing validator hides exactly the bugs it exists to reveal.
+ *
+ * I1-I6 and I10 are checkable from a single state. I7-I9 compare the state
+ * before and after one action, so they are skipped when no previous state is
+ * supplied (at boot, for instance).
+ */
+
+export const INVARIANT_COUNT = 10;
+
+export interface TransitionContext {
+  previous?: BrowserState;
+  action?: string;
+  /** The tab the action acted on, when it was a navigation. */
+  actedTabId?: string | null;
+}
+
+export function validate(state: BrowserState, ctx: TransitionContext = {}): ValidationResult {
+  const failures: InvariantFailure[] = [];
+  const fail = (id: InvariantId, message: string) => failures.push({ id, message });
+
+  // I1 — every tab has a non-empty id equal to its key in the map.
+  for (const [key, tab] of Object.entries(state.tabs)) {
+    if (!tab.id) fail('I1', `tab under key ${key} has an empty id`);
+    else if (tab.id !== key) fail('I1', `tab ${tab.id} is stored under key ${key}`);
+  }
+
+  // I2 — the active tab exists, and exists whenever there are tabs at all.
+  if (state.tabOrder.length > 0) {
+    if (!state.activeTabId) fail('I2', 'tabs exist but no tab is active');
+    else if (!state.tabs[state.activeTabId]) {
+      fail('I2', `activeTabId ${state.activeTabId} is not a known tab`);
+    }
+  }
+
+  // I3 — tabOrder and tabs hold the same id set, with no duplicates.
+  const keys = Object.keys(state.tabs);
+  if (state.tabOrder.length !== keys.length) {
+    fail('I3', `tabOrder has ${state.tabOrder.length} ids but tabs map has ${keys.length}`);
+  }
+  const seen = new Set<string>();
+  for (const id of state.tabOrder) {
+    if (seen.has(id)) fail('I3', `tabOrder contains ${id} more than once`);
+    seen.add(id);
+    if (!state.tabs[id]) fail('I3', `tabOrder references unknown tab ${id}`);
+  }
+  for (const id of keys) {
+    if (!seen.has(id)) fail('I3', `tab ${id} is missing from tabOrder`);
+  }
+
+  // I4 — the marker is in bounds, or -1 on an empty tab. Catches every
+  // off-by-one in visit, back and forward.
+  for (const tab of Object.values(state.tabs)) {
+    if (tab.entries.length === 0) {
+      if (tab.currentIndex !== -1) {
+        fail('I4', `tab ${tab.id} has no entries but currentIndex is ${tab.currentIndex}`);
+      }
+    } else if (tab.currentIndex < 0 || tab.currentIndex >= tab.entries.length) {
+      fail(
+        'I4',
+        `tab ${tab.id} currentIndex ${tab.currentIndex} is outside 0..${tab.entries.length - 1}`,
+      );
+    }
+  }
+
+  // I5 — the tab's displayed title matches its current entry. This is the
+  // pointer/display divergence check: the bug class that looks like nothing is
+  // wrong.
+  for (const tab of Object.values(state.tabs)) {
+    const entry = currentEntry(tab);
+    if (entry && tab.title !== entry.title) {
+      fail('I5', `tab ${tab.id} shows "${tab.title}" but its current entry is "${entry.title}"`);
+    }
+  }
+
+  // I6 — every entry is well formed and belongs to its tab.
+  for (const tab of Object.values(state.tabs)) {
+    for (const [i, entry] of tab.entries.entries()) {
+      if (!entry.url) fail('I6', `tab ${tab.id} entry ${i} has an empty url`);
+      if (!entry.id) fail('I6', `tab ${tab.id} entry ${i} has an empty id`);
+      if (!Number.isFinite(entry.visitedAt)) {
+        fail('I6', `tab ${tab.id} entry ${i} has an invalid timestamp`);
+      }
+      if (entry.tabId !== tab.id) {
+        fail('I6', `entry ${entry.id} claims tab ${entry.tabId} but sits in tab ${tab.id}`);
+      }
+    }
+  }
+
+  // I10 — at least one tab always exists, and relationships reference live tabs.
+  if (state.tabOrder.length < 1) fail('I10', 'no tabs exist');
+  for (const r of state.relationships) {
+    if (!state.tabs[r.parentTabId] || !state.tabs[r.childTabId]) {
+      fail('I10', `relationship ${r.parentTabId} -> ${r.childTabId} references a closed tab`);
+    }
+  }
+
+  // --- transitional invariants ---
+  const prev = ctx.previous;
+  if (prev) {
+    const action = ctx.action;
+
+    // I7 — after a navigation that appends, the marker is at the last index and
+    // nothing after it survives. Failed truncation shows up here.
+    if (action === 'NAVIGATED') {
+      const tab = activeTab(state);
+      if (tab && tab.currentIndex !== tab.entries.length - 1) {
+        fail(
+          'I7',
+          `after NAVIGATED, tab ${tab.id} marker is ${tab.currentIndex} but last index is ${tab.entries.length - 1}`,
+        );
+      }
+    }
+
+    // I8 — Back, Forward, switch and close never change any path's length.
+    if (action === 'BACK' || action === 'FORWARD' || action === 'TAB_SWITCHED') {
+      for (const tab of Object.values(state.tabs)) {
+        const before = prev.tabs[tab.id];
+        if (before && before.entries.length !== tab.entries.length) {
+          fail(
+            'I8',
+            `${action} changed tab ${tab.id} history length from ${before.entries.length} to ${tab.entries.length}`,
+          );
+        }
+      }
+    }
+
+    // I9 — the isolation invariant. Any action leaves every tab other than the
+    // one acted on byte-identical.
+    const actedOn = ctx.actedTabId ?? state.activeTabId;
+    for (const tab of Object.values(state.tabs)) {
+      if (tab.id === actedOn) continue;
+      const before = prev.tabs[tab.id];
+      if (!before) continue;
+      if (
+        before.currentIndex !== tab.currentIndex ||
+        before.entries.length !== tab.entries.length
+      ) {
+        fail('I9', `${action ?? 'action'} altered the history of unrelated tab ${tab.id}`);
+      }
+    }
+  }
+
+  return { ok: failures.length === 0, checked: INVARIANT_COUNT, failures };
+}

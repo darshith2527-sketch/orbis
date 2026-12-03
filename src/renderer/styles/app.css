@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+/*
+ * ORBIS design tokens.
+ *
+ * Premium and minimal here means restraint: graphite surfaces, one accent, thin
+ * low-contrast borders, and type doing the work. No gradients, no glows.
+ */
+@theme {
+  --color-ink: #0b0b0f;
+  --color-surface: #13131a;
+  --color-surface-2: #1a1a23;
+  --color-line: #262633;
+  --color-text: #e9e9f0;
+  --color-muted: #8a8a9b;
+  --color-accent: #7c6cff;
+  --color-good: #46c08b;
+  --color-bad: #ff6b6b;
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input {
+  font: inherit;
+  user-select: text;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 8px;
+}

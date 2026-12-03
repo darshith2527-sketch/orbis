@@ -1,0 +1,181 @@
+import type {
+  ActionResult,
+  ActionType,
+  BrowserState,
+  LogRecord,
+  NavigationType,
+  ReasonCode,
+} from '../../shared/types';
+import { systemClock, type Clock } from './clock';
+import { createInitialState, summarise } from './state';
+import { validate } from './validator';
+import { IntentRegistry } from './intents';
+import * as nav from './navigation';
+import * as tabsOps from './tabs';
+
+/**
+ * The dispatcher: the only way state changes.
+ *
+ * Every action follows the same envelope — snapshot, handle, validate, log,
+ * commit or roll back. Because this is the single call site, "log every action"
+ * and "validate after every action" are structural guarantees rather than
+ * things each handler has to remember.
+ */
+
+export type Action =
+  | { type: 'NAVIGATED'; url: string; navigationType?: NavigationType }
+  | { type: 'REDIRECTED'; url: string }
+  | { type: 'BACK' }
+  | { type: 'FORWARD' }
+  | { type: 'RELOADED' }
+  | { type: 'NAVIGATION_FAILED'; url: string; errorCode?: string | number }
+  | { type: 'TITLE_UPDATED'; tabId: string; title: string }
+  | { type: 'TAB_CREATED'; openerTabId?: string; activate?: boolean }
+  | { type: 'TAB_SWITCHED'; tabId: string }
+  | { type: 'TAB_CLOSED'; tabId: string };
+
+export interface DispatchOutcome {
+  state: BrowserState;
+  record: LogRecord;
+}
+
+/** Actions whose log entry uses a different name than the action itself. */
+function logName(action: Action): ActionType {
+  switch (action.type) {
+    case 'REDIRECTED':
+      return 'NAVIGATED';
+    default:
+      return action.type as ActionType;
+  }
+}
+
+function actedTabOf(state: BrowserState, action: Action): string | null {
+  switch (action.type) {
+    case 'TAB_SWITCHED':
+    case 'TAB_CLOSED':
+    case 'TITLE_UPDATED':
+      return action.tabId;
+    case 'TAB_CREATED':
+      return null;
+    default:
+      return state.activeTabId;
+  }
+}
+
+export class BrowserEngine {
+  private state: BrowserState;
+  readonly intents: IntentRegistry;
+
+  constructor(private clock: Clock = systemClock, initial?: BrowserState) {
+    this.state = initial ?? createInitialState(clock);
+    this.intents = new IntentRegistry(clock);
+    // Boot check: a state we did not build ourselves gets validated before use.
+    const validation = validate(this.state);
+    this.state.log.push({
+      seq: this.state.nextLogSeq,
+      timestamp: clock.now(),
+      action: 'INIT',
+      tabId: this.state.activeTabId,
+      params: {},
+      outcome: validation.ok ? 'OK' : 'ROLLED_BACK',
+      before: summarise(this.state),
+      after: summarise(this.state),
+      validation,
+    });
+    this.state.nextLogSeq += 1;
+  }
+
+  getState(): BrowserState {
+    return this.state;
+  }
+
+  dispatch(action: Action): DispatchOutcome {
+    const before = this.state;
+    const beforeSummary = summarise(before);
+
+    const result = this.run(before, action);
+
+    const candidate = result.ok ? result.state : before;
+    const actedTabId = actedTabOf(before, action);
+    const validation = validate(candidate, {
+      previous: before,
+      action: logName(action),
+      actedTabId: result.ok && action.type === 'TAB_CREATED'
+        ? (result.detail?.tabId as string | undefined) ?? null
+        : actedTabId,
+    });
+
+    let outcome: 'OK' | 'REFUSED' | 'ROLLED_BACK';
+    let committed: BrowserState;
+
+    if (!result.ok) {
+      outcome = 'REFUSED';
+      committed = before;
+    } else if (!validation.ok) {
+      // Report and roll back rather than ship a state the validator rejected.
+      outcome = 'ROLLED_BACK';
+      committed = before;
+    } else {
+      outcome = 'OK';
+      committed = candidate;
+    }
+
+    const record: LogRecord = {
+      seq: committed.nextLogSeq,
+      timestamp: this.clock.now(),
+      action: logName(action),
+      tabId: actedTabId,
+      params: paramsOf(action),
+      outcome,
+      reason: result.ok ? undefined : (result.reason as ReasonCode),
+      before: beforeSummary,
+      after: summarise(committed),
+      detail: result.ok ? result.detail : undefined,
+      validation,
+    };
+
+    committed.log = [...committed.log, record];
+    committed.nextLogSeq = record.seq + 1;
+    this.state = committed;
+
+    if (action.type === 'TAB_CLOSED' && outcome === 'OK') {
+      this.intents.clearTab(action.tabId);
+    }
+
+    return { state: committed, record };
+  }
+
+  private run(state: BrowserState, action: Action): ActionResult {
+    switch (action.type) {
+      case 'NAVIGATED':
+        return nav.visit(state, { url: action.url, navigationType: action.navigationType }, this.clock);
+      case 'REDIRECTED':
+        return nav.redirect(state, { url: action.url }, this.clock);
+      case 'BACK':
+        return nav.back(state);
+      case 'FORWARD':
+        return nav.forward(state);
+      case 'RELOADED':
+        return nav.reload(state);
+      case 'NAVIGATION_FAILED':
+        return nav.navigationFailed(state, { url: action.url, errorCode: action.errorCode });
+      case 'TITLE_UPDATED':
+        return nav.updateTitle(state, { tabId: action.tabId, title: action.title });
+      case 'TAB_CREATED':
+        return tabsOps.openTab(
+          state,
+          { openerTabId: action.openerTabId, activate: action.activate },
+          this.clock,
+        );
+      case 'TAB_SWITCHED':
+        return tabsOps.switchTab(state, { tabId: action.tabId });
+      case 'TAB_CLOSED':
+        return tabsOps.closeTab(state, { tabId: action.tabId });
+    }
+  }
+}
+
+function paramsOf(action: Action): Record<string, unknown> {
+  const { type, ...rest } = action as Record<string, unknown> & { type: string };
+  return rest;
+}

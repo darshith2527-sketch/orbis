@@ -1,0 +1,197 @@
+import type {
+  ActionResult,
+  BrowserState,
+  HistoryEntry,
+  NavigationType,
+  Tab,
+} from '../../shared/types';
+import type { Clock } from './clock';
+import { activeTab, cloneState, currentEntry } from './state';
+import { normaliseUrl, titleFromUrl } from './url';
+
+/**
+ * Pure navigation handlers: (state, params) -> new state | refusal.
+ *
+ * None of these mutate the state they are given; each works on a clone. That is
+ * what lets the dispatcher validate a candidate state before committing it.
+ */
+
+function entryId(state: BrowserState): string {
+  return `entry-${state.nextEntrySeq}`;
+}
+
+/**
+ * Visit a URL in the active tab.
+ *
+ * The one requirement everything else hangs off: whatever lies after the marker
+ * is discarded before the new entry is appended. The slice is unconditional —
+ * when the marker is already last it is a no-op — so there is no branch to get
+ * wrong and no "did we remember to check?" bug.
+ */
+export function visit(
+  state: BrowserState,
+  params: { url: string; navigationType?: NavigationType },
+  clock: Clock,
+): ActionResult {
+  const tab = activeTab(state);
+  if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
+
+  const normalised = normaliseUrl(params.url);
+  if (!normalised.ok || !normalised.url) return { ok: false, reason: 'INVALID_URL' };
+
+  const next = cloneState(state);
+  const t = next.tabs[tab.id];
+
+  const discarded = t.entries.length - (t.currentIndex + 1);
+  t.entries = t.entries.slice(0, t.currentIndex + 1);
+
+  const entry: HistoryEntry = {
+    id: entryId(next),
+    tabId: t.id,
+    url: normalised.url,
+    title: normalised.title ?? titleFromUrl(normalised.url),
+    visitedAt: clock.now(),
+    navigationType: params.navigationType ?? 'address-bar',
+  };
+  next.nextEntrySeq += 1;
+
+  t.entries.push(entry);
+  // Derived from length rather than incremented: the marker cannot drift from
+  // the data even if the append logic changes later.
+  t.currentIndex = t.entries.length - 1;
+  t.title = entry.title;
+  t.isLoading = true;
+
+  return { ok: true, state: next, detail: { url: entry.url, discardedCount: Math.max(0, discarded) } };
+}
+
+/**
+ * A server or client redirect of an in-flight navigation.
+ *
+ * Policy: replace the current entry in place. A redirect is not a second
+ * navigation the user made, so appending would leave an unreachable
+ * intermediate URL in history and make Back appear to do nothing.
+ */
+export function redirect(
+  state: BrowserState,
+  params: { url: string },
+  clock: Clock,
+): ActionResult {
+  const tab = activeTab(state);
+  if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
+
+  const existing = currentEntry(tab);
+  if (!existing) return { ok: false, reason: 'EMPTY_TAB' };
+
+  const normalised = normaliseUrl(params.url);
+  if (!normalised.ok || !normalised.url) return { ok: false, reason: 'INVALID_URL' };
+
+  const next = cloneState(state);
+  const t = next.tabs[tab.id];
+  const target = t.entries[t.currentIndex];
+  const from = target.url;
+
+  target.url = normalised.url;
+  target.title = normalised.title ?? titleFromUrl(normalised.url);
+  target.visitedAt = clock.now();
+  target.navigationType = 'redirect';
+  t.title = target.title;
+
+  return { ok: true, state: next, detail: { from, to: target.url, replaced: true } };
+}
+
+/** Back: move the marker one step toward the start. Never removes an entry. */
+export function back(state: BrowserState): ActionResult {
+  const tab = activeTab(state);
+  if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
+  // `<= 0` covers both the empty tab (-1) and the first page (0) in one guard.
+  if (tab.currentIndex <= 0) return { ok: false, reason: 'NO_PREVIOUS_PAGE' };
+
+  const next = cloneState(state);
+  const t = next.tabs[tab.id];
+  const from = t.currentIndex;
+  t.currentIndex = from - 1;
+  t.title = t.entries[t.currentIndex].title;
+  t.isLoading = true;
+
+  return { ok: true, state: next, detail: { from, to: t.currentIndex } };
+}
+
+/** Forward: move the marker one step toward the end. */
+export function forward(state: BrowserState): ActionResult {
+  const tab = activeTab(state);
+  if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
+  // On an empty tab this is -1 >= -1, so it refuses without a special case.
+  if (tab.currentIndex >= tab.entries.length - 1) return { ok: false, reason: 'NO_FORWARD_PAGE' };
+
+  const next = cloneState(state);
+  const t = next.tabs[tab.id];
+  const from = t.currentIndex;
+  t.currentIndex = from + 1;
+  t.title = t.entries[t.currentIndex].title;
+  t.isLoading = true;
+
+  return { ok: true, state: next, detail: { from, to: t.currentIndex } };
+}
+
+/**
+ * Reload.
+ *
+ * Policy: no history change whatsoever. Reload re-fetches the current entry; it
+ * is not a navigation. Appending here would grow history without the user
+ * going anywhere, and would truncate a forward branch they can still reach.
+ */
+export function reload(state: BrowserState): ActionResult {
+  const tab = activeTab(state);
+  if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
+  const entry = currentEntry(tab);
+  if (!entry) return { ok: false, reason: 'EMPTY_TAB' };
+
+  const next = cloneState(state);
+  next.tabs[tab.id].isLoading = true;
+
+  return { ok: true, state: next, detail: { url: entry.url } };
+}
+
+/**
+ * A navigation that failed (DNS failure, offline, server unreachable).
+ *
+ * Policy: history is left exactly as it was and the tab keeps showing its
+ * current entry. The failure is recorded in the action log, not in history —
+ * a page that never loaded is not somewhere the user has been.
+ */
+export function navigationFailed(
+  state: BrowserState,
+  params: { url: string; errorCode?: string | number },
+): ActionResult {
+  const tab = activeTab(state);
+  if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };
+
+  const next = cloneState(state);
+  next.tabs[tab.id].isLoading = false;
+
+  return { ok: true, state: next, detail: { url: params.url, errorCode: params.errorCode ?? null } };
+}
+
+/** Chromium reported the real document title; store it against the current entry. */
+export function updateTitle(state: BrowserState, params: { tabId: string; title: string }): ActionResult {
+  const tab = state.tabs[params.tabId];
+  if (!tab) return { ok: false, reason: 'NO_SUCH_TAB' };
+  const entry = currentEntry(tab);
+  if (!entry) return { ok: false, reason: 'EMPTY_TAB' };
+
+  const title = params.title.trim();
+  if (!title) return { ok: false, reason: 'INVALID_URL' };
+
+  const next = cloneState(state);
+  const t = next.tabs[params.tabId];
+  t.entries[t.currentIndex].title = title;
+  t.title = title;
+  t.isLoading = false;
+
+  return { ok: true, state: next, detail: { tabId: params.tabId, title } };
+}
+
+export function historyOf(tab: Tab): HistoryEntry[] {
+  return tab.entries;
+}
