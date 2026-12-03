@@ -23,7 +23,7 @@ Alternatives considered:
 | Chromium | BSD-3-Clause, plus many third-party components under their own licences (LGPL, MPL, Apache and others) | Ship the notices. Electron provides them: `LICENSE` and `LICENSES.chromium.html` sit next to the Electron binary and electron-builder packages them into the app. **Do not delete them from a build.** |
 | FFmpeg (inside Electron) | LGPL | Electron ships it as a separate shared library, which is what the LGPL asks for. Don't link it statically. |
 | H.264 / AAC video and audio | Patent-encumbered codecs | Electron's media library plays them. In some countries, distributing a product that decodes them can require a patent licence. Get advice before a commercial release. |
-| ORBIS's own code | **Not chosen yet** | Without a licence, nobody else may legally reuse the code. Owner's decision: MIT for an open project, or proprietary ("All rights reserved"). |
+| ORBIS's own code | **MIT** (`LICENSE`) | Open source: anyone may use, change and redistribute it, commercially too, as long as the copyright notice stays. Chromium's and Electron's notices still ship alongside it. |
 
 ## Distribution
 
@@ -31,7 +31,8 @@ Alternatives considered:
   pays this.
 - **macOS:** builds with electron-builder (`npm run dist:mac`). For strangers to open it without a
   warning, it must be **signed and notarised**, which needs an Apple Developer account (paid
-  yearly). The camera, microphone and location usage descriptions are already in the app's
+  yearly). **Decided: not for now.** Unsigned builds work; on first open the user right-clicks →
+  Open (or allows it in System Settings → Privacy & Security). The camera, microphone and location usage descriptions are already in the app's
   `Info.plist`.
 - **Windows:** a code-signing certificate is needed, or SmartScreen warns on every download.
 - **Linux:** AppImage or .deb; no signing needed.
@@ -54,8 +55,10 @@ fixes.
   ~6 months, and sooner is better.
 - **Security fixes arrive as Electron minor and patch releases**, often within days of Chrome's.
   A Chromium security fix only reaches ORBIS users after ORBIS ships a new build, so ORBIS needs
-  **automatic updates** before a public release (`electron-updater`, served from GitHub Releases).
-  On macOS that also needs the signed build.
+  a way to update before a public release. Fully automatic updates (`electron-updater`, from
+  GitHub Releases) work on Windows and Linux, but **on macOS they need a signed app**. While ORBIS
+  is unsigned, the macOS plan is an in-app notice ("ORBIS 0.2 is available") that opens the
+  download page, checked against GitHub Releases.
 - **Watch:** Electron's releases page and security advisories (github.com/electron/electron), and
   Chrome's stable-channel release notes.
 

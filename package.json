@@ -1,6 +1,7 @@
 {
   "name": "orbis",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "ORBIS — The web, connected. A Chromium-powered desktop browser with its own navigation-history engine.",
   "private": true,
   "main": "./out/main/index.js",

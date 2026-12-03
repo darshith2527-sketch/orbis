@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-04 (Phase 1 written up: product brief, engine, environments, CI)
+Last updated: 2026-12-04 (Phase 1 decided: users, 1.0 scope, MIT licence, no signing for now)
 
 ---
 
@@ -16,11 +16,11 @@ Last updated: 2026-12-04 (Phase 1 written up: product brief, engine, environment
 | | Item | Notes |
 | --- | --- | --- |
 | ✅ | Identity, name, tagline, design direction | ORBIS, "The web, connected."; `PRODUCT.md`, `DESIGN.md`. Name not trademark-checked |
-| 👤 | Target users and the problems ORBIS solves | Written up in `PRODUCT.md`: people who research across many tabs, students first. Needs your confirmation |
+| ✅ | Target users and the problems ORBIS solves | `PRODUCT.md`: target users are everyone who researches across many tabs; students are the primary users |
 | ✅ | The ten signature features | `PRODUCT.md`; status in Phase 4 |
-| 👤 | Minimum viable release | Proposal in `PRODUCT.md`; needs your decision |
-| 👤 | Features essential for the first public version | Proposal in `PRODUCT.md` (AI assistant, Split View, Focus Mode after 1.0); needs your decision |
-| ✅ | Browser engine choice and its implications | `ENGINE.md`: alternatives, licensing, distribution (size, signing, no DRM video), the Electron update duty and the upgrade checklist. Websites now get a plain Chrome user agent so Google sign-in is not refused. 👤 a licence for ORBIS's own code |
+| ✅ | Minimum viable release | Decided; `PRODUCT.md` |
+| ✅ | Features essential for the first public version | Decided: Workspaces, Tab Groups, Session Time Machine in 1.0; AI assistant, Split View, Focus Mode in 1.1. `PRODUCT.md` |
+| ✅ | Browser engine choice and its implications | `ENGINE.md`: alternatives, licensing, distribution (size, signing, no DRM video), the Electron update duty and the upgrade checklist. Websites now get a plain Chrome user agent so Google sign-in is not refused. ORBIS itself is open source under MIT (`LICENSE`) |
 | ✅ | Desktop application architecture | `ARCHITECTURE.md` |
 | ✅ | Frontend, backend, storage and communication architecture | `ARCHITECTURE.md`, `DATABASE.md`, `src/shared/ipc.ts` |
 | ✅ | Tab and navigation-history data models | `src/shared/types.ts` |
@@ -65,7 +65,7 @@ Last updated: 2026-12-04 (Phase 1 written up: product brief, engine, environment
 | ✅ | Hover, focus and active states | |
 | 🟡 | Animations | Minimal |
 | 🟡 | Different window sizes | Minimum 900×600; not walked through by hand |
-| 👤 | Light and dark modes | Dark only. Decide whether light mode is in the first release |
+| ✅ | Light and dark modes | Decided: dark only in 1.0; light mode after 1.0 (`PRODUCT.md`) |
 | 🟡 | Visual consistency across screens | |
 
 ## Phase 4 — Signature features
@@ -161,7 +161,7 @@ delete, saved across restarts. Verified in the running app.
 | | Item | Notes |
 | --- | --- | --- |
 | 🟡 | macOS `.dmg` | Apple Silicon only; Intel not built |
-| 👤 | macOS signing and notarisation | Needs an Apple Developer account (paid yearly). Without it, users must right-click → Open |
+| 👤 | macOS signing and notarisation | Decided: not for now (no Apple Developer account yet). Users right-click → Open the first time. Revisit before a wide public release |
 | ⬜ | Windows `.exe` installer | Can be built on GitHub Actions |
 | 👤 | Windows signing | Needs a code-signing certificate |
 | ⬜ | Linux `.AppImage` / `.deb` | Can be built and smoke-tested here |
@@ -170,7 +170,7 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| ⬜ | Versioning, release channels, update checks, download, verify, install, failure handling, release notes, version shown in Settings | Plan: `electron-updater` with GitHub Releases. On macOS this requires signing |
+| ⬜ | Versioning, release channels, update checks, download, verify, install, failure handling, release notes, version shown in Settings | Plan while unsigned: check GitHub Releases and show an "update available" notice that opens the download page (macOS allows automatic in-place updates only for signed apps); `electron-updater` for Windows and Linux |
 
 ## Phase 10 — Website and download page
 
@@ -183,7 +183,7 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| 👤 | Make the GitHub repository public | Your decision |
+| 👤 | Make the GitHub repository public | Decided: open source (MIT, `LICENSE`). Flip the repository to public on GitHub when ready; history checked for secrets on 2026-12-04, none found |
 | 🟡 | Clean repository, no secrets | None committed |
 | 🟡 | README | Developer-oriented; needs a user section |
 | ⬜ | Install and usage docs, release tag, release builds, upload, checksums, release notes | |
@@ -215,7 +215,7 @@ delete, saved across restarts. Verified in the running app.
 | ⬜ | Support exists |
 | ⬜ | Release verified |
 
-## Proposed MVP (👤 for your decision)
+## MVP and 1.0 scope (decided)
 
 See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 
@@ -224,6 +224,6 @@ See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 1. Workspaces, then Tab Groups
 2. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
 3. App icon; Linux and Windows installers (CI already builds the app on all three)
-4. Auto-update, once signing is decided
+4. Update notice (unsigned macOS) and auto-update on Windows and Linux
 5. Split View, Focus Mode, AI Research Assistant
 6. Website and release

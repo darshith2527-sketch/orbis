@@ -202,3 +202,8 @@ Stated plainly rather than left for you to discover:
 - **No Safe Browsing, extensions, password manager or sync.** See `ENGINE.md`.
 
 See `IMPLEMENTATION_STATUS.md` for exactly what is done, and `ARCHITECTURE.md` for the design.
+
+## Licence
+
+ORBIS is open source under the [MIT licence](LICENSE). Built on Electron (MIT) and Chromium
+(BSD-3-Clause and others), whose licence notices ship inside every build; see `ENGINE.md`.

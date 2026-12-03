@@ -1,8 +1,9 @@
 # ORBIS — product brief
 
 What ORBIS is, who it is for, and what ships first. `ROADMAP.md` tracks how far each part is built.
-Items marked **(proposed)** are recommendations waiting for the owner's decision; everything else
-is decided.
+Everything here is decided by the owner unless marked **(proposed)**.
+
+ORBIS is **open source**, under the MIT licence (`LICENSE`).
 
 ## Identity
 
@@ -16,10 +17,15 @@ is decided.
 
 The name has not been trademark-checked. Do that before spending money on a domain or launch.
 
-## Target users and the problems ORBIS solves (proposed)
+## Who ORBIS is for (decided)
 
-ORBIS is for people who **research across many tabs**: they open pages from pages, lose track of
-where something came from, and cannot get back to it.
+**Target users:** everyone who **researches across many tabs**: they open pages from pages, lose
+track of where something came from, and cannot get back to it. That covers researchers,
+developers, professionals and power users as well as students. ORBIS is not a "student browser".
+
+**Primary users: students.** The first release is designed, tested and explained with students in
+mind: when a choice has to be made, it is made for them first. What helps a student keep track of
+a research trail helps every other target user too.
 
 | Who | The problem today | What ORBIS does about it |
 | --- | --- | --- |
@@ -45,7 +51,7 @@ pretend otherwise.
 9. Browsing Insights
 10. Focus Mode
 
-## Minimum viable release (proposed)
+## Minimum viable release (decided)
 
 The smallest ORBIS a stranger could use every day without being let down:
 
@@ -54,10 +60,12 @@ The smallest ORBIS a stranger could use every day without being let down:
   history, keyboard shortcuts, right-click menus, session restored after a restart. *(Built.)*
 - **What makes it ORBIS:** Command Center, Visual History Map, Tab Relationship Map, Browsing
   Insights. *(Built; the History Map still lacks zoom and pan, Insights lacks date ranges.)*
-- **Installable and safe to hand out:** a signed and notarised macOS build, automatic updates,
-  a download page. *(Not yet; signing needs an Apple Developer account.)*
+- **Installable:** a macOS build anyone can download, a download page, and a notice in the app
+  when a new version is out. *(Not yet.)* The build is **not signed** for now (no Apple Developer
+  account yet), so macOS asks people to confirm the first time they open it, and updates are
+  downloaded and installed by hand: macOS only allows automatic in-place updates for signed apps.
 
-## First public version (1.0): what is essential (proposed)
+## First public version (1.0): what is essential (decided)
 
 | In 1.0 | Why |
 | --- | --- |
@@ -76,9 +84,8 @@ The smallest ORBIS a stranger could use every day without being let down:
 Rule for 1.0: **no feature ships half-built.** Anything not finished is hidden or marked "Coming
 soon", never a button that does nothing.
 
-## Decisions waiting for the owner
+## Decided, for later
 
-- Confirm the target users above (students first?).
-- Confirm the 1.0 list: in particular, AI Research Assistant after 1.0.
-- An Apple Developer account for signing and notarisation.
-- A licence for ORBIS's own code (see `ENGINE.md`).
+- **Apple Developer account: not now.** Revisit while ORBIS is still in development, before a
+  wide public release. Until then: unsigned macOS builds, manual updates.
+- **Trademark check** of the name before spending money on a domain or launch.
