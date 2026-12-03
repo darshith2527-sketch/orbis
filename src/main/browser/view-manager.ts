@@ -11,7 +11,7 @@ import { resolveOmniboxInput } from '../../shared/omnibox';
 import { pageMenuItems, searchTextOf, type MenuItemOf, type PageMenuAction } from './context-menu';
 import type { BrowserEngine } from '../engine/dispatcher';
 import type { AbortPlan } from '../engine/intents';
-import { CRASH_CODE_PREFIX, type Rect } from '../../shared/ipc';
+import { CRASH_CODE_PREFIX, type Rect, type SplitLayout } from '../../shared/ipc';
 
 /**
  * Owns one Chromium WebContentsView per tab and keeps Chromium's navigation
@@ -39,6 +39,10 @@ export interface ViewManagerDeps {
   onPageLeft?: (tabId: string) => void;
   /** A history entry was removed because its page never loaded; forget it as a visit too. */
   onEntryDiscarded?: (entryId: string) => void;
+  /** Focus Mode: whether a page may not be opened right now. */
+  isBlocked?: (url: string) => boolean;
+  /** A page tried to open a blocked site and was stopped. */
+  onBlocked?: (url: string) => void;
 }
 
 /**
@@ -86,6 +90,11 @@ export class ViewManager {
    * rather than adding one (see did-navigate-in-page).
    */
   private chromiumIndex = new Map<string, number>();
+  /**
+   * Split View: two tabs shown side by side, each in its own rectangle. Shown
+   * while either of them is the active tab; another tab shows on its own.
+   */
+  private split: SplitLayout | null = null;
 
   constructor(private deps: ViewManagerDeps) {}
 
@@ -112,6 +121,23 @@ export class ViewManager {
   private wire(tabId: string, view: WebContentsView): void {
     const wc = view.webContents;
     const { engine, onStateChanged } = this.deps;
+
+    // Focus Mode: a link or a script can't take the page to a blocked site.
+    wc.on('will-navigate', (event, url) => {
+      if (!this.deps.isBlocked?.(url)) return;
+      event.preventDefault();
+      this.deps.onBlocked?.(url);
+    });
+
+    // In Split View, clicking into a pane makes its tab the active one, so the
+    // address bar, Back and Forward follow the pane being used.
+    wc.on('focus', () => {
+      const s = this.split;
+      if (!s || (s.left.tabId !== tabId && s.right.tabId !== tabId)) return;
+      if (engine.getState().activeTabId === tabId) return;
+      engine.dispatch({ type: 'TAB_SWITCHED', tabId });
+      onStateChanged();
+    });
 
     // ORBIS's own shortcuts win over the page's, as in every browser: the page
     // never sees them, and the interface acts on them instead.
@@ -183,8 +209,12 @@ export class ViewManager {
     //  - a new step (an in-page link, a hash change, history.pushState) is a
     //    real navigation, and truncates the forward branch as a link would;
     //  - a replacement (history.replaceState, or a site such as YouTube or
-    //    GitHub settling on its own address while it loads) updates the current
-    //    entry in place. Recording those as visits left invisible copies of the
+    //    GitHub settling on its own address while it loads) leaves Chromium's
+    //    position where it was, and updates the current entry in place.
+    //    A page going back by itself (history.back(), as closing a photo
+    //    viewer often does) moves Chromium's position back; that is not a
+    //    replacement, and overwriting the current entry with it would leave
+    //    the earlier page in the path twice. Recording those as visits left invisible copies of the
     //    page behind it, so Back stayed on the same page.
     // An address equal to the current one is never a new step either.
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
@@ -198,7 +228,7 @@ export class ViewManager {
       }
       const tab = engine.getState().tabs[tabId];
       const current = tab?.entries[tab.currentIndex];
-      if (current && (sameAddress(current.url, url) || (before !== undefined && now <= before))) {
+      if (current && (sameAddress(current.url, url) || (before !== undefined && now === before))) {
         if (!sameAddress(current.url, url)) {
           engine.dispatch({ type: 'URL_REPLACED', tabId, url });
           onStateChanged();
@@ -382,6 +412,10 @@ export class ViewManager {
    */
   openInNewTab(openerTabId: string, url: string, activate: boolean): void {
     const { engine, onStateChanged } = this.deps;
+    if (this.deps.isBlocked?.(url)) {
+      this.deps.onBlocked?.(url);
+      return;
+    }
     const { record } = engine.dispatch({
       type: 'TAB_CREATED',
       openerTabId,
@@ -469,6 +503,13 @@ export class ViewManager {
     if (!view.webContents.isDestroyed()) view.webContents.close();
   }
 
+  /** A tab's page, if one has been loaded in it. */
+  contentsOf(tabId: string): WebContents | null {
+    const view = this.views.get(tabId);
+    if (!view || !this.loaded.has(tabId) || view.webContents.isDestroyed()) return null;
+    return view.webContents;
+  }
+
   /** The tab a page belongs to, or null if it is not one of ours. */
   tabIdFor(wc: WebContents): string | null {
     for (const [tabId, view] of this.views) if (view.webContents === wc) return tabId;
@@ -477,8 +518,17 @@ export class ViewManager {
 
   setBounds(rect: Rect): void {
     this.bounds = rect;
-    const r = toRectangle(rect);
-    for (const view of this.views.values()) view.setBounds(r);
+    this.showActive();
+  }
+
+  /** Show two tabs side by side, or one again with null. */
+  setSplit(layout: SplitLayout | null): void {
+    this.split = layout;
+    if (layout) {
+      this.ensureView(layout.left.tabId);
+      this.ensureView(layout.right.tabId);
+    }
+    this.showActive();
   }
 
   /** Hide or show website content wholesale, for internal ORBIS pages. */
@@ -487,20 +537,40 @@ export class ViewManager {
     this.showActive();
   }
 
-  /** Exactly one view is visible: the active tab's, and only if it has a page. */
+  /**
+   * Show the active tab's page, and nothing else; in Split View, while one of
+   * the pair is active, both of the pair, each in its own rectangle.
+   */
   showActive(): void {
     const state = this.deps.engine.getState();
     const activeId = state.activeTabId;
-    // A restored tab becoming active for the first time. Loaded even while an
-    // internal page hides it, so the page is ready when the user returns to it.
-    const active = activeId ? state.tabs[activeId] : undefined;
-    if (active && active.currentIndex >= 0 && !this.loaded.has(active.id)) {
-      this.loadInTab(active.id, active.entries[active.currentIndex].url);
+    const s = this.split;
+    const splitShown =
+      !!s &&
+      (activeId === s.left.tabId || activeId === s.right.tabId) &&
+      !!state.tabs[s.left.tabId] &&
+      !!state.tabs[s.right.tabId];
+    const placed = new Map<string, Rect>();
+    if (splitShown) {
+      placed.set(s!.left.tabId, s!.left.rect);
+      placed.set(s!.right.tabId, s!.right.rect);
+    } else if (activeId) {
+      placed.set(activeId, this.bounds);
+    }
+    for (const tabId of placed.keys()) {
+      // A restored tab shown for the first time is loaded now. Loaded even while
+      // an internal page hides it, so it is ready when the user returns to it.
+      const tab = state.tabs[tabId];
+      if (tab && tab.currentIndex >= 0 && !this.loaded.has(tabId)) {
+        this.loadInTab(tabId, tab.entries[tab.currentIndex].url);
+      }
     }
     for (const [tabId, view] of this.views.entries()) {
       const tab = state.tabs[tabId];
       const hasPage = !!tab && tab.currentIndex >= 0;
-      view.setVisible(!this.suppressed && tabId === activeId && hasPage);
+      const rect = placed.get(tabId);
+      if (rect) view.setBounds(toRectangle(rect));
+      view.setVisible(!this.suppressed && !!rect && hasPage);
     }
   }
 

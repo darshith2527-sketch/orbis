@@ -37,7 +37,7 @@ describe('the validator catches states the UI cannot produce', () => {
     const r = validate(base());
     expect(r.ok).toBe(true);
     expect(r.failures).toEqual([]);
-    expect(r.checked).toBe(11);
+    expect(r.checked).toBe(12);
   });
 
   it('I1 — a tab stored under the wrong key', () => {

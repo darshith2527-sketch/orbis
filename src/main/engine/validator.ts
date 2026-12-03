@@ -13,12 +13,12 @@ import { activeTab, currentEntry } from './state';
  * corrupt states the UI cannot produce. It reports; it never repairs. A
  * self-healing validator hides exactly the bugs it exists to reveal.
  *
- * I1-I6, I10 and I11 are checkable from a single state. I7-I9 compare the state
+ * I1-I6 and I10-I12 are checkable from a single state. I7-I9 compare the state
  * before and after one action, so they are skipped when no previous state is
  * supplied (at boot, for instance).
  */
 
-export const INVARIANT_COUNT = 11;
+export const INVARIANT_COUNT = 12;
 
 export interface TransitionContext {
   previous?: BrowserState;
@@ -150,6 +150,43 @@ export function validate(state: BrowserState, ctx: TransitionContext = {}): Vali
     );
   }
 
+  // I12 — tab groups are consistent: each is stored under its id in a
+  // workspace that exists and holds at least one tab; each grouped tab's group
+  // exists in the tab's own workspace; and a group's tabs sit next to each
+  // other in their workspace's strip.
+  const groups = state.groups ?? {};
+  const members: Record<string, number> = {};
+  for (const tab of Object.values(state.tabs)) {
+    if (tab.groupId === undefined) continue;
+    const g = groups[tab.groupId];
+    if (!g) fail('I12', `tab ${tab.id} is in unknown group ${tab.groupId}`);
+    else if (g.workspaceId !== tab.workspaceId) {
+      fail(
+        'I12',
+        `tab ${tab.id} is in ${tab.workspaceId} but its group ${g.id} is in ${g.workspaceId}`,
+      );
+    } else members[g.id] = (members[g.id] ?? 0) + 1;
+  }
+  for (const [key, g] of Object.entries(groups)) {
+    if (g.id !== key) fail('I12', `group ${g.id} is stored under key ${key}`);
+    if (!wsMap[g.workspaceId])
+      fail('I12', `group ${g.id} is in unknown workspace ${g.workspaceId}`);
+    if (!members[g.id]) fail('I12', `group ${g.id} has no tabs`);
+  }
+  for (const wsId of wsKeys) {
+    const strip = state.tabOrder.filter((id) => state.tabs[id]?.workspaceId === wsId);
+    const finished = new Set<string>();
+    let run: string | undefined;
+    for (const id of strip) {
+      const g = state.tabs[id].groupId;
+      if (g !== run) {
+        if (run) finished.add(run);
+        if (g && finished.has(g)) fail('I12', `group ${g}'s tabs are not next to each other`);
+        run = g;
+      }
+    }
+  }
+
   // --- transitional invariants ---
   const prev = ctx.previous;
   if (prev) {
@@ -176,7 +213,12 @@ export function validate(state: BrowserState, ctx: TransitionContext = {}): Vali
       action === 'TAB_SWITCHED' ||
       action === 'WORKSPACE_SWITCHED' ||
       action === 'WORKSPACE_RENAMED' ||
-      action === 'TAB_MOVED'
+      action === 'TAB_MOVED' ||
+      action === 'GROUP_CREATED' ||
+      action === 'GROUP_UPDATED' ||
+      action === 'TAB_GROUPED' ||
+      action === 'GROUP_UNGROUPED' ||
+      action === 'TABS_GROUPED_BY_SITE'
     ) {
       for (const tab of Object.values(state.tabs)) {
         const before = prev.tabs[tab.id];

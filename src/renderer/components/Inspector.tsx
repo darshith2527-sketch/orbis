@@ -1,5 +1,5 @@
 import { ShieldAlert, ShieldCheck, X } from 'lucide-react';
-import type { BrowserState, LogRecord, Tab } from '../../shared/types';
+import type { LogRecord, Tab } from '../../shared/types';
 import { EmptyState, IconButton } from './ui';
 
 /**
@@ -8,21 +8,19 @@ import { EmptyState, IconButton } from './ui';
  * This panel is the reason ORBIS reads as engineering rather than a styled
  * form: the navigation engine's own state sits beside the browser, so the
  * forward-history rule can be watched happening rather than taken on trust.
- * Three stacked sections — this tab's path, the action log, the invariant
- * verdict — each driven by real engine state.
+ * This tab's path, and the invariant verdict after the last action. Every
+ * action is still logged and validated by the engine; the raw log is not shown,
+ * because it was noise beside the page.
  */
 export function Inspector({
-  state,
   activeTab,
   lastRecord,
   onClose,
 }: {
-  state: BrowserState;
   activeTab: Tab | null;
   lastRecord: LogRecord | null;
   onClose: () => void;
 }) {
-  const log = [...state.log].reverse().slice(0, 50);
   const v = lastRecord?.validation;
   const ok = v?.ok ?? true;
 
@@ -70,7 +68,7 @@ export function Inspector({
         </div>
       )}
 
-      <section className="flex min-h-0 flex-1 flex-col border-b border-line-soft">
+      <section className="flex min-h-0 flex-1 flex-col">
         <Head title="This tab's path" hint={activeTab ? `${activeTab.entries.length}` : ''} />
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {!activeTab || activeTab.entries.length === 0 ? (
@@ -103,62 +101,8 @@ export function Inspector({
           )}
         </div>
       </section>
-
-      <section className="flex min-h-0 flex-[1.2] flex-col">
-        <Head title="Action log" hint={`${state.log.length}`} />
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          {log.length === 0 ? (
-            <EmptyState title="No actions yet" />
-          ) : (
-            <ul className="space-y-0.5">
-              {log.map((r) => (
-                <li key={r.seq} className="rounded-control px-2 py-1.5">
-                  <div className="flex items-baseline gap-2 text-micro">
-                    <span className="w-5 shrink-0 text-right tabular-nums text-text-faint/60">
-                      {r.seq}
-                    </span>
-                    <span className="font-medium text-text">{r.action}</span>
-                    {r.outcome === 'REFUSED' && (
-                      <span className="text-danger">refused · {r.reason}</span>
-                    )}
-                    {r.outcome === 'ROLLED_BACK' && (
-                      <span className="text-danger">rolled back</span>
-                    )}
-                    <span
-                      className={[
-                        'ml-auto shrink-0',
-                        r.validation.ok ? 'text-ok/70' : 'text-danger',
-                      ].join(' ')}
-                    >
-                      {r.validation.ok ? 'PASS' : 'FAIL'}
-                    </span>
-                  </div>
-                  <p className="pl-7 text-micro text-text-faint">{detailLine(r)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
     </aside>
   );
-}
-
-function detailLine(r: LogRecord): string {
-  const parts: string[] = [];
-  if (typeof r.detail?.discardedCount === 'number') {
-    const n = r.detail.discardedCount as number;
-    // The forward-truncation requirement, reported as a number on every visit.
-    parts.push(n > 0 ? `discarded ${n} ahead` : 'discarded 0');
-  }
-  if (typeof r.detail?.from === 'number' && typeof r.detail?.to === 'number') {
-    parts.push(`index ${r.detail.from} → ${r.detail.to}`);
-  }
-  if (r.detail?.replaced) parts.push('replaced current entry');
-  if (r.detail?.tabId) parts.push(String(r.detail.tabId));
-  if (parts.length === 0)
-    parts.push(`${r.before.historyLength} → ${r.after.historyLength} entries`);
-  return parts.join(' · ');
 }
 
 function Head({ title, hint }: { title: string; hint?: string }) {

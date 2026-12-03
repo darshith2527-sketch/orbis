@@ -12,6 +12,7 @@ export type Destination =
   | 'visual-history'
   | 'tab-map'
   | 'insights'
+  | 'time-machine'
   | 'settings';
 
 export const DESTINATION_TITLES: Record<Exclude<Destination, 'web'>, string> = {
@@ -21,6 +22,7 @@ export const DESTINATION_TITLES: Record<Exclude<Destination, 'web'>, string> = {
   'visual-history': 'Visual History Map',
   'tab-map': 'Tab Relationship Map',
   insights: 'Browsing Insights',
+  'time-machine': 'Session Time Machine',
   settings: 'Settings',
 };
 

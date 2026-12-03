@@ -112,7 +112,6 @@ export function redirect(state: BrowserState, params: { url: string }, clock: Cl
   return { ok: true, state: next, detail: { from, to: target.url, replaced: true } };
 }
 
-/** Back: move the marker one step toward the start. Never removes an entry. */
 /**
  * The page changed its own address without making a new step: a
  * history.replaceState, or a single-page site settling on its canonical URL as
@@ -139,6 +138,7 @@ export function replaceUrl(
   return { ok: true, state: next, detail: { from, to: target.url, noop: from === target.url } };
 }
 
+/** Back: move the marker one step toward the start. Never removes an entry. */
 export function back(state: BrowserState): ActionResult {
   const tab = activeTab(state);
   if (!tab) return { ok: false, reason: 'NO_ACTIVE_TAB' };

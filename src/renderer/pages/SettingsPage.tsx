@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { BrowserState, PermissionKind, SitePermissions } from '../../shared/types';
 import type { ClearDataRequest } from '../../shared/ipc';
-import { Badge, Button, Panel, PlannedNotice, Confirm } from '../components/ui';
+import { Badge, Button, Panel, Confirm } from '../components/ui';
 import { PageShell } from '../components/PageShell';
+import { FOCUS_DURATIONS, useFocusSettings } from '../lib/focusMode';
+import { parseSiteList, SUGGESTED_FOCUS_BLOCKS } from '../../shared/focus';
+import { ASSISTANT_MODEL, looksLikeApiKey, type AssistantStatus } from '../../shared/assistant';
 
 /**
  * Settings.
@@ -36,13 +39,15 @@ export function SettingsPage({
             />
             <Row
               label="Show engine inspector"
-              description="The panel showing this tab's history, the action log and the invariant verdict."
+              description="The panel showing this tab's history and the invariant verdict."
               checked={inspectorOpen}
               onChange={onToggleInspector}
             />
           </div>
         </Panel>
 
+        <FocusPanel />
+        <AssistantPanel />
         <ShortcutsPanel />
 
         <Panel title="Engine">
@@ -51,11 +56,11 @@ export function SettingsPage({
               label="History model"
               value="Array of entries plus a current-index marker, per tab"
             />
-            <Info label="Invariants checked" value="10, after every action" />
+            <Info label="Invariants checked" value="12, after every action" />
             <Info label="Actions recorded" value={`${state.log.length} this session`} />
             <Info
               label="Saved on this computer"
-              value="Open tabs, history, bookmarks and site permissions"
+              value="Open tabs, groups, history, bookmarks, session snapshots and site permissions"
             />
           </dl>
         </Panel>
@@ -77,21 +82,6 @@ export function SettingsPage({
             />
           </dl>
         </Panel>
-
-        <div className="space-y-2">
-          <PlannedNotice
-            feature="Workspaces and tab groups"
-            needs="Needs the workspace layer in the engine, plus persistence."
-          />
-          <PlannedNotice
-            feature="Session Time Machine"
-            needs="Needs snapshot storage. Distinct from history: a snapshot restores a browsing state, history records navigations."
-          />
-          <PlannedNotice
-            feature="Split View, Focus Mode and the Research Assistant"
-            needs="Split View needs a second live Chromium view; the assistant needs a provider abstraction and explicit consent before any page content leaves this machine."
-          />
-        </div>
       </div>
     </PageShell>
   );
@@ -322,6 +312,7 @@ const SHORTCUTS: [string, string][] = [
   ['Address bar', `${MOD}L`],
   ['Command Center', `${MOD}K`],
   ['Bookmark this page', `${MOD}D`],
+  ['Start or end Focus Mode', `${MOD}⇧F`],
 ];
 
 /** Every shortcut ORBIS handles. They also work while a web page has focus. */
@@ -343,6 +334,200 @@ function ShortcutsPanel() {
           </div>
         ))}
       </dl>
+    </Panel>
+  );
+}
+
+/** Focus Mode: what a session hides, how long it lasts, and which sites it keeps closed. */
+/** The Research Assistant's API key: entered here, kept by the main process, never shown again. */
+function AssistantPanel() {
+  const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  useEffect(() => void window.orbis.assistantStatus().then(setStatus), []);
+  const changed = (s: AssistantStatus) => {
+    setStatus(s);
+    window.dispatchEvent(new Event('orbis-assistant-key'));
+  };
+
+  const save = () => {
+    if (!looksLikeApiKey(draft)) {
+      setError('That does not look like an Anthropic API key. Keys start with sk-ant-.');
+      return;
+    }
+    void window.orbis.assistantSetKey(draft.trim()).then((s) => {
+      if (!s) return setError('That key could not be saved.');
+      setDraft('');
+      setError(null);
+      changed(s);
+    });
+  };
+
+  return (
+    <Panel title="Research Assistant" hint={`Claude (${ASSISTANT_MODEL}) through Anthropic's API`}>
+      <div className="space-y-3 px-4 py-3.5">
+        <p className="text-small leading-relaxed text-text-dim">
+          The assistant summarises and answers questions about pages you have open. It uses your own
+          Anthropic API key, and requests are billed to that account. Nothing is sent until you ask;
+          then only the text of the pages listed under each answer is sent, with your question.
+          Answers and questions are not saved. If the model declines a request, Anthropic retries it
+          once on its recommended fallback model.
+        </p>
+        {status?.hasKey ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="ok">Key saved</Badge>
+            <span className="text-tiny text-text-faint">
+              {status.storage === 'encrypted'
+                ? "Encrypted with this computer's keychain."
+                : 'Kept in memory only: this system has no keychain, so you will be asked again after ORBIS restarts.'}
+            </span>
+            <span className="ml-auto">
+              {confirming ? (
+                <Confirm
+                  question="Remove the key?"
+                  confirmLabel="Remove"
+                  onConfirm={() => {
+                    setConfirming(false);
+                    void window.orbis.assistantClearKey().then(changed);
+                  }}
+                  onCancel={() => setConfirming(false)}
+                />
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
+                  Remove key
+                </Button>
+              )}
+            </span>
+          </div>
+        ) : (
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save();
+            }}
+          >
+            <input
+              type="password"
+              value={draft}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="sk-ant-…"
+              aria-label="Anthropic API key"
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setError(null);
+              }}
+              className="selectable h-8 min-w-0 flex-1 rounded-control bg-fill px-3 font-mono text-small text-text outline-none ring-1 ring-line focus:ring-accent/50"
+            />
+            <Button type="submit" size="sm" variant="accent" disabled={!draft.trim()}>
+              Save key
+            </Button>
+          </form>
+        )}
+        {error && <p className="text-tiny text-danger">{error}</p>}
+        {status && !status.hasKey && (
+          <p className="text-tiny text-text-faint">
+            Create a key in the Anthropic Console, under API keys.{' '}
+            {status.canEncrypt
+              ? "It is stored encrypted with this computer's keychain."
+              : 'This system has no keychain, so the key is kept only until ORBIS closes.'}
+          </p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function FocusPanel() {
+  const [f, update] = useFocusSettings();
+  const [draft, setDraft] = useState(() => f.blocked.join('\n'));
+  const saved = parseSiteList(draft);
+  return (
+    <Panel title="Focus Mode" hint="Applies from the next session">
+      <div className="divide-y divide-line-soft">
+        <div className="flex items-center gap-4 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-small text-text">Session length</p>
+            <p className="mt-0.5 text-tiny text-text-faint">
+              The session ends by itself when the time is up.
+            </p>
+          </div>
+          <div className="flex gap-1" role="radiogroup" aria-label="Session length">
+            {FOCUS_DURATIONS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={f.minutes === m}
+                onClick={() => update({ minutes: m })}
+                className={[
+                  'h-7 rounded-control px-2.5 text-small',
+                  f.minutes === m
+                    ? 'bg-accent/20 text-text ring-1 ring-accent/40'
+                    : 'text-text-dim ring-1 ring-line hover:bg-fill-strong',
+                ].join(' ')}
+              >
+                {m === 0 ? 'Until I stop' : `${m} min`}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Row
+          label="Hide the tab strip"
+          description="Ctrl+Tab and the Command Center still switch tabs."
+          checked={f.hideTabs}
+          onChange={() => update({ hideTabs: !f.hideTabs })}
+        />
+        <Row
+          label="Hide the sidebar"
+          description="The engine inspector is always hidden during a session."
+          checked={f.hideSidebar}
+          onChange={() => update({ hideSidebar: !f.hideSidebar })}
+        />
+        <Row
+          label="Keep distracting sites closed"
+          description="Pages on these sites don't open while a session runs. Tabs already on them are covered, not closed."
+          checked={f.blockSites}
+          onChange={() => update({ blockSites: !f.blockSites })}
+        />
+        {f.blockSites && (
+          <div className="px-4 py-3">
+            <label className="block text-tiny text-text-faint" htmlFor="focus-sites">
+              One site per line. A site covers its subdomains.
+            </label>
+            <textarea
+              id="focus-sites"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={() => {
+                update({ blocked: saved });
+                setDraft(saved.join('\n'));
+              }}
+              rows={5}
+              spellCheck={false}
+              className="selectable mt-2 w-full resize-y rounded-control bg-fill px-3 py-2 font-mono text-small text-text outline-none ring-1 ring-line focus:ring-accent/50"
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <span className="text-tiny text-text-faint">
+                {saved.length} {saved.length === 1 ? 'site' : 'sites'}
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  const merged = [...new Set([...saved, ...SUGGESTED_FOCUS_BLOCKS])];
+                  update({ blocked: merged });
+                  setDraft(merged.join('\n'));
+                }}
+              >
+                Add suggested sites
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </Panel>
   );
 }

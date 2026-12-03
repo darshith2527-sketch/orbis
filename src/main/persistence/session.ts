@@ -18,8 +18,12 @@ import { validate } from '../engine/validator';
  * no longer exists after a restart.
  */
 
-/** 2 added workspaces. A version-1 file is migrated: every tab goes into one "Personal" workspace. */
-export const SNAPSHOT_VERSION = 2;
+/**
+ * 2 added workspaces, 3 added tab groups. Older files are migrated: a
+ * version-1 file puts every tab in one "Personal" workspace, and files before
+ * version 3 have no groups.
+ */
+export const SNAPSHOT_VERSION = 3;
 
 export interface SessionSnapshot {
   version: typeof SNAPSHOT_VERSION;
@@ -34,6 +38,8 @@ export interface SessionSnapshot {
   workspaceOrder: string[];
   activeWorkspaceId: string;
   nextWorkspaceSeq: number;
+  groups: BrowserState['groups'];
+  nextGroupSeq: number;
 }
 
 export function toSnapshot(state: BrowserState, savedAt: number): SessionSnapshot {
@@ -59,6 +65,8 @@ export function toSnapshot(state: BrowserState, savedAt: number): SessionSnapsho
     workspaceOrder: [...state.workspaceOrder],
     activeWorkspaceId: state.activeWorkspaceId,
     nextWorkspaceSeq: state.nextWorkspaceSeq,
+    groups: structuredClone(state.groups),
+    nextGroupSeq: state.nextGroupSeq,
   };
 }
 
@@ -72,6 +80,7 @@ export function toSnapshot(state: BrowserState, savedAt: number): SessionSnapsho
 export function fromSnapshot(raw: unknown): BrowserState | null {
   if (!isRecord(raw)) return null;
   if (raw.version === 1) raw = migrateV1(raw);
+  if (isRecord(raw) && raw.version === 2) raw = { ...raw, version: 3, groups: {}, nextGroupSeq: 1 };
   if (!isRecord(raw) || raw.version !== SNAPSHOT_VERSION) return null;
   const { tabs, tabOrder, activeTabId, relationships, nextTabSeq, nextEntrySeq } = raw;
   if (!isRecord(tabs) || !Array.isArray(tabOrder) || !Array.isArray(relationships)) return null;
@@ -93,6 +102,13 @@ export function fromSnapshot(raw: unknown): BrowserState | null {
     if (!isRecord(ws) || typeof ws.id !== 'string' || typeof ws.name !== 'string') return null;
     if (typeof ws.lastActiveTabId !== 'string' || typeof ws.color !== 'string') return null;
   }
+  const { groups, nextGroupSeq } = raw;
+  if (!isRecord(groups) || !isPositiveInt(nextGroupSeq)) return null;
+  for (const g of Object.values(groups)) {
+    if (!isRecord(g) || typeof g.id !== 'string' || typeof g.name !== 'string') return null;
+    if (typeof g.workspaceId !== 'string' || typeof g.color !== 'string') return null;
+    if (typeof g.collapsed !== 'boolean') return null;
+  }
 
   const state: BrowserState = {
     tabs: {},
@@ -107,6 +123,8 @@ export function fromSnapshot(raw: unknown): BrowserState | null {
     workspaceOrder: workspaceOrder as string[],
     activeWorkspaceId,
     nextWorkspaceSeq,
+    groups: groups as unknown as BrowserState['groups'],
+    nextGroupSeq,
   };
   for (const [id, tab] of Object.entries(tabs as Record<string, Tab>)) {
     state.tabs[id] = { ...tab, isLoading: false, loadError: null };
@@ -157,6 +175,10 @@ function migrateV1(raw: Record<string, unknown>): Record<string, unknown> {
 }
 
 function countersAhead(state: BrowserState): boolean {
+  for (const id of Object.keys(state.groups)) {
+    const gSeq = seqOf(id, 'grp-');
+    if (gSeq !== null && gSeq >= state.nextGroupSeq) return false;
+  }
   for (const id of state.workspaceOrder) {
     const wsSeq = seqOf(id, 'ws-');
     if (wsSeq !== null && wsSeq >= state.nextWorkspaceSeq) return false;

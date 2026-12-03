@@ -320,3 +320,88 @@ export const NAVIGATION_LABELS: Record<string, string> = {
 export function navigationLabel(type: string): string {
   return NAVIGATION_LABELS[type] ?? type;
 }
+
+/* ------------------------------------------------------------------ *
+ * Insights: ranges, hours and sittings
+ * ------------------------------------------------------------------ */
+
+export type InsightRange = 'today' | '7d' | '30d' | 'all';
+
+export const INSIGHT_RANGES: { id: InsightRange; label: string }[] = [
+  { id: 'today', label: 'Today' },
+  { id: '7d', label: '7 days' },
+  { id: '30d', label: '30 days' },
+  { id: 'all', label: 'All' },
+];
+
+/** Local midnight that starts a range, or null for all time. */
+export function rangeStart(range: InsightRange, now = Date.now()): number | null {
+  if (range === 'all') return null;
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  if (range === '7d') d.setDate(d.getDate() - 6);
+  if (range === '30d') d.setDate(d.getDate() - 29);
+  return d.getTime();
+}
+
+/** Visits within a range, and on one site if one is chosen. */
+export function filterVisits<T extends HistoryEntry>(
+  entries: T[],
+  range: InsightRange,
+  site: string | null,
+  now = Date.now(),
+): T[] {
+  const from = rangeStart(range, now);
+  return entries.filter(
+    (e) => (from === null || e.visitedAt >= from) && (!site || domainOf(e.url) === site),
+  );
+}
+
+/** Visits in each hour of the local day, 0 to 23. */
+export function hourlyVisits(entries: HistoryEntry[]): number[] {
+  const out = new Array<number>(24).fill(0);
+  for (const e of entries) out[new Date(e.visitedAt).getHours()] += 1;
+  return out;
+}
+
+/** A run of visits with no gap longer than the limit between them. */
+export interface Sitting {
+  start: number;
+  end: number;
+  pages: number;
+}
+
+/** Two visits more than this apart belong to separate sittings. */
+export const SITTING_GAP_MS = 30 * 60_000;
+
+/**
+ * Visits grouped into sittings, newest first. A sitting runs from its first
+ * visit to its last: it says when you were browsing, not how long a page was
+ * read, which is never recorded.
+ */
+export function sittings(entries: HistoryEntry[], gap = SITTING_GAP_MS): Sitting[] {
+  const times = entries.map((e) => e.visitedAt).sort((a, b) => a - b);
+  const out: Sitting[] = [];
+  for (const t of times) {
+    const last = out[out.length - 1];
+    if (last && t - last.end <= gap) {
+      last.end = t;
+      last.pages += 1;
+    } else {
+      out.push({ start: t, end: t, pages: 1 });
+    }
+  }
+  return out.reverse();
+}
+
+/** Days a range covers, for the daily chart: all time is capped at 90. */
+export function rangeDays(range: InsightRange, entries: HistoryEntry[], now = Date.now()): number {
+  if (range === 'today') return 1;
+  if (range === '7d') return 7;
+  if (range === '30d') return 30;
+  if (entries.length === 0) return 7;
+  const first = new Date(Math.min(...entries.map((e) => e.visitedAt)));
+  first.setHours(0, 0, 0, 0);
+  const days = Math.round((rangeStart('today', now)! - first.getTime()) / 86_400_000) + 1;
+  return Math.min(90, Math.max(7, days));
+}

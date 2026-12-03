@@ -15,6 +15,8 @@ import { IntentRegistry } from './intents';
 import * as nav from './navigation';
 import * as tabsOps from './tabs';
 import * as wsOps from './workspaces';
+import * as groupOps from './groups';
+import { restoreSnapshot } from './restore';
 
 /**
  * The dispatcher: the only way state changes.
@@ -44,6 +46,19 @@ export type Action =
   | { type: 'WORKSPACE_RENAMED'; workspaceId: string; name?: string; color?: WorkspaceColor }
   | { type: 'WORKSPACE_DELETED'; workspaceId: string }
   | { type: 'TAB_MOVED'; tabId: string; workspaceId: string }
+  | { type: 'GROUP_CREATED'; tabIds: string[]; name?: string; color?: WorkspaceColor }
+  | {
+      type: 'GROUP_UPDATED';
+      groupId: string;
+      name?: string;
+      color?: WorkspaceColor;
+      collapsed?: boolean;
+    }
+  | { type: 'TAB_GROUPED'; tabId: string; groupId: string | null }
+  | { type: 'GROUP_UNGROUPED'; groupId: string }
+  | { type: 'GROUP_CLOSED'; groupId: string }
+  | { type: 'TABS_GROUPED_BY_SITE' }
+  | { type: 'SESSION_RESTORED'; snapshot: BrowserState; mode: 'add' | 'replace' }
   | {
       type: 'NAVIGATION_ABORTED';
       tabId: string;
@@ -76,6 +91,7 @@ function actedTabOf(state: BrowserState, action: Action): string | null {
     case 'NAVIGATION_ABORTED':
     case 'TAB_MOVED':
     case 'URL_REPLACED':
+    case 'TAB_GROUPED':
       return action.tabId;
     case 'TAB_CREATED':
     case 'TAB_DUPLICATED':
@@ -172,7 +188,12 @@ export class BrowserEngine {
     if (action.type === 'TAB_CLOSED' && outcome === 'OK') {
       this.intents.clearTab(action.tabId);
     }
-    if (action.type === 'WORKSPACE_DELETED' && outcome === 'OK') {
+    if (
+      (action.type === 'WORKSPACE_DELETED' ||
+        action.type === 'GROUP_CLOSED' ||
+        action.type === 'SESSION_RESTORED') &&
+      outcome === 'OK'
+    ) {
       for (const id of (record.detail?.closedTabIds as string[]) ?? []) this.intents.clearTab(id);
     }
 
@@ -227,11 +248,33 @@ export class BrowserEngine {
         return wsOps.deleteWorkspace(state, { workspaceId: action.workspaceId });
       case 'TAB_MOVED':
         return wsOps.moveTab(state, { tabId: action.tabId, workspaceId: action.workspaceId });
+      case 'GROUP_CREATED':
+        return groupOps.createGroup(
+          state,
+          { tabIds: action.tabIds, name: action.name, color: action.color },
+          this.clock,
+        );
+      case 'GROUP_UPDATED':
+        return groupOps.updateGroup(state, action);
+      case 'TAB_GROUPED':
+        return groupOps.setTabGroup(state, { tabId: action.tabId, groupId: action.groupId });
+      case 'GROUP_UNGROUPED':
+        return groupOps.ungroup(state, { groupId: action.groupId });
+      case 'GROUP_CLOSED':
+        return groupOps.closeGroup(state, { groupId: action.groupId });
+      case 'TABS_GROUPED_BY_SITE':
+        return groupOps.groupBySite(state, this.clock);
+      case 'SESSION_RESTORED':
+        return restoreSnapshot(state, { snapshot: action.snapshot, mode: action.mode }, this.clock);
     }
   }
 }
 
 function paramsOf(action: Action): Record<string, unknown> {
+  // A snapshot is a whole session; the log records its size, not its contents.
+  if (action.type === 'SESSION_RESTORED') {
+    return { mode: action.mode, tabs: action.snapshot.tabOrder.length };
+  }
   const { type, ...rest } = action as Record<string, unknown> & { type: string };
   return rest;
 }

@@ -147,7 +147,8 @@ describe('workspaces', () => {
     expect(s.tabs['tab-2'].entries.map((x) => x.url)).toEqual(['https://b.com/']);
     expect(s.activeWorkspaceId).toBe('ws-1');
     expect(s.activeTabId).toBe('tab-1');
-    expect(tabsIn(s, 'ws-2')).toEqual(['tab-2', 'tab-3']);
+    // A moved tab joins the end of the other workspace's strip.
+    expect(tabsIn(s, 'ws-2')).toEqual(['tab-3', 'tab-2']);
     expect(
       e.dispatch({ type: 'TAB_MOVED', tabId: 'tab-1', workspaceId: 'ws-2' }).record.reason,
     ).toBe('CANNOT_CLOSE_LAST_TAB');

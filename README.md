@@ -66,12 +66,13 @@ The window is the browser; the right-hand panel is the engine's own state. That 
 whole demonstration — you watch the data structure change as you click.
 
 1. Type `wikipedia.org` and press Enter. An entry appears in **History — this tab**, highlighted as
-   current. An `NAVIGATED` row appears in **Action log** with `discarded 0` and a `PASS` verdict.
+   current, and the badge at the top of the panel reads `12/12`: every invariant passed.
 2. Visit two more sites. Three entries, marker on the last, Forward disabled.
 3. Press **Back** twice. The marker moves up; the two entries below it stay visible but dim, labelled
    *forward*. Nothing was deleted — Back only moves the pointer.
-4. Visit a new site. **The two dimmed entries vanish.** The log row reads `discarded 2 forward
-   entries`. Forward is now disabled. That is the mandatory requirement, reported as a number.
+4. Visit a new site. **The two dimmed entries vanish.** Forward is now disabled. That is the
+   mandatory requirement. The engine's log record for it (`discarded 2`) is kept in memory and
+   checked like every other; the raw log is no longer drawn on screen, where it was clutter.
 5. Open a second tab and browse. Switch back. The entire right-hand panel swaps to that tab's own
    history — switching tabs writes exactly one field, `activeTabId`, and touches no history at all.
 6. Try to break it: Back on a fresh tab, an empty address bar, `hello world`, closing the last tab.
@@ -151,7 +152,7 @@ Every action produces exactly one log record — successes, refusals and rollbac
 monotonic sequence number, a before/after summary, the outcome, a reason code when refused, and the
 validation verdict. A gap in the sequence numbers would prove a dropped action; there are none.
 
-Ten invariants are re-checked after every action. Seven are checked against a single state; three
+Twelve invariants are re-checked after every action. Nine are checked against a single state; three
 compare the state before and after the action:
 
 | | Invariant |
@@ -166,6 +167,8 @@ compare the state before and after the action:
 | I8 | Back, Forward and tab switching never change any path's length |
 | I9 | An action leaves every tab other than the one acted on untouched |
 | I10 | At least one tab exists; no relationship references a closed tab |
+| I11 | At least one workspace; every tab is in one that exists; the active tab is in the active workspace |
+| I12 | Every tab group belongs to an existing workspace, has at least one tab, and its tabs sit together in one run |
 
 The validator is a pure function of state, so it is tested against hand-built corrupt states the UI
 cannot produce. It reports; it never repairs — a self-healing validator hides the bugs it exists to

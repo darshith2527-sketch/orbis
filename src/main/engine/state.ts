@@ -42,6 +42,8 @@ export function createInitialState(clock: Clock): BrowserState {
     workspaceOrder: [DEFAULT_WORKSPACE_ID],
     activeWorkspaceId: DEFAULT_WORKSPACE_ID,
     nextWorkspaceSeq: 2,
+    groups: {},
+    nextGroupSeq: 1,
     relationships: [],
     log: [],
     nextTabSeq: 2,

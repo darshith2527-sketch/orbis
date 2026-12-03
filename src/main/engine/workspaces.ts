@@ -7,6 +7,7 @@ import {
 import type { Clock } from './clock';
 import { cloneState, createTab } from './state';
 import { activate, tabsIn } from './tabs';
+import { pruneEmptyGroups } from './groups';
 
 /**
  * Workspace handlers.
@@ -119,6 +120,9 @@ export function deleteWorkspace(
   const gone = new Set(closed);
 
   for (const id of closed) delete next.tabs[id];
+  for (const g of Object.values(next.groups)) {
+    if (g.workspaceId === params.workspaceId) delete next.groups[g.id];
+  }
   next.tabOrder = next.tabOrder.filter((id) => !gone.has(id));
   next.relationships = next.relationships.filter(
     (r) => !gone.has(r.parentTabId) && !gone.has(r.childTabId),
@@ -146,9 +150,7 @@ export function deleteWorkspace(
 }
 
 /**
- * Move a tab, history and all, into another workspace. The tab keeps its place
- * in the overall order, so it appears where it would be in the new workspace's
- * strip. Moving the active tab away leaves the user where they are: the
+ * Move a tab, history and all, into another workspace, at the end of its strip. Moving the active tab away leaves the user where they are: the
  * neighbouring tab in the current workspace becomes active.
  */
 export function moveTab(
@@ -167,6 +169,12 @@ export function moveTab(
   const next = cloneState(state);
   const from = tab.workspaceId;
   next.tabs[tab.id].workspaceId = params.workspaceId;
+  // Groups don't cross workspaces: the tab leaves its group, and goes to the
+  // end of the strip so it can't land inside one of the new workspace's groups.
+  delete next.tabs[tab.id].groupId;
+  next.tabOrder.splice(next.tabOrder.indexOf(tab.id), 1);
+  next.tabOrder.push(tab.id);
+  pruneEmptyGroups(next);
 
   const remaining = siblings.filter((id) => id !== tab.id);
   const successor = remaining[Math.min(siblings.indexOf(tab.id), remaining.length - 1)];

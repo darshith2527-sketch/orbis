@@ -22,11 +22,10 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 /**
  * The left rail.
  *
- * Brand at the top, the destinations wired to real engine data in the primary
- * group, and the destinations with no engine support below a divider, visibly
- * marked as coming soon. Nothing in that group is clickable, because a control
- * that looks live and does nothing is worse than an honest one that says it is
- * not ready. The workspace card at the bottom reports real tab counts.
+ * Brand at the top, the ORBIS pages in the primary group, and below a divider
+ * the tools that change how the page is shown: Split View, Focus Mode and the
+ * Research Assistant. A tool that is on is marked as on; one that can't be used
+ * right now says why. The workspace card at the bottom reports real tab counts.
  */
 
 interface Props {
@@ -35,6 +34,14 @@ interface Props {
   collapsed: boolean;
   onNavigate: (d: Destination) => void;
   onToggleCollapse: () => void;
+  focusOn?: boolean;
+  onToggleFocus?: () => void;
+  splitOn?: boolean;
+  /** Why Split View can't start now, or null when it can. */
+  splitBlocked?: string | null;
+  onToggleSplit?: () => void;
+  assistantOpen?: boolean;
+  onToggleAssistant?: () => void;
 }
 
 interface Item {
@@ -52,18 +59,46 @@ const LIVE: Item[] = [
   { id: 'visual-history', label: 'Visual History Map', icon: <Share2 size={ICON} /> },
   { id: 'tab-map', label: 'Tab Relationships', icon: <GitBranch size={ICON} /> },
   { id: 'insights', label: 'Browsing Insights', icon: <BarChart3 size={ICON} /> },
+  { id: 'time-machine', label: 'Time Machine', icon: <Clock size={ICON} /> },
   { id: 'settings', label: 'Settings', icon: <Settings size={ICON} /> },
 ];
 
-/** Destinations with no engine support yet. Shown, disabled, labelled. */
-const PLANNED: { label: string; icon: ReactNode }[] = [
-  { label: 'Session Time Machine', icon: <Clock size={ICON} /> },
-  { label: 'Split View', icon: <SquareSplitHorizontal size={ICON} /> },
-  { label: 'Focus Mode', icon: <Timer size={ICON} /> },
-  { label: 'Research Assistant', icon: <Sparkles size={ICON} /> },
-];
-
-export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse }: Props) {
+export function Sidebar({
+  state,
+  active,
+  collapsed,
+  onNavigate,
+  onToggleCollapse,
+  focusOn = false,
+  onToggleFocus,
+  splitOn = false,
+  splitBlocked = null,
+  onToggleSplit,
+  assistantOpen = false,
+  onToggleAssistant,
+}: Props) {
+  const tools: {
+    label: string;
+    icon: ReactNode;
+    on: boolean;
+    blocked?: string | null;
+    run?: () => void;
+  }[] = [
+    {
+      label: 'Split View',
+      icon: <SquareSplitHorizontal size={ICON} />,
+      on: splitOn,
+      blocked: splitOn ? null : splitBlocked,
+      run: onToggleSplit,
+    },
+    { label: 'Focus Mode', icon: <Timer size={ICON} />, on: focusOn, run: onToggleFocus },
+    {
+      label: 'Research',
+      icon: <Sparkles size={ICON} />,
+      on: assistantOpen,
+      run: onToggleAssistant,
+    },
+  ];
   return (
     <nav
       aria-label="ORBIS navigation"
@@ -121,23 +156,36 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
 
         {!collapsed && (
           <p className="px-3 pb-2 text-micro font-medium uppercase tracking-[0.12em] text-text-faint">
-            Coming soon
+            Tools
           </p>
         )}
         <ul className="space-y-1">
-          {PLANNED.map((item) => (
-            <li key={item.label}>
-              <div
-                aria-disabled="true"
-                title={`${item.label} — not implemented yet`}
+          {tools.map((t) => (
+            <li key={t.label}>
+              <button
+                type="button"
+                onClick={t.run}
+                disabled={!!t.blocked || !t.run}
+                aria-pressed={t.on}
+                title={t.blocked ?? (collapsed ? t.label : undefined)}
                 className={[
-                  'flex h-9 cursor-not-allowed items-center gap-3 rounded-row text-base text-text-faint/70',
+                  'flex h-10 items-center gap-3 rounded-row text-md transition-colors',
                   collapsed ? 'mx-auto w-10 justify-center' : 'w-full px-3',
+                  t.blocked
+                    ? 'cursor-not-allowed text-text-faint/60'
+                    : t.on
+                      ? 'bg-accent/15 text-text ring-1 ring-accent/30'
+                      : 'text-text-dim hover:bg-fill hover:text-text',
                 ].join(' ')}
               >
-                <span className="flex shrink-0">{item.icon}</span>
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </div>
+                <span className={['flex shrink-0', t.on ? 'text-accent-soft' : ''].join(' ')}>
+                  {t.icon}
+                </span>
+                {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{t.label}</span>}
+                {!collapsed && t.on && (
+                  <span className="shrink-0 text-tiny font-medium text-accent-soft">On</span>
+                )}
+              </button>
             </li>
           ))}
         </ul>

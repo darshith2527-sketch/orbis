@@ -1,4 +1,9 @@
-import { PanelRight } from 'lucide-react';
+import { Columns2, PanelRight } from 'lucide-react';
+import { SplitPanes, type SplitState } from './components/SplitPanes';
+import { FocusBar, FocusBlockedPanel } from './components/FocusBar';
+import { useFocusSession, useFocusSettings } from './lib/focusMode';
+import { isBlockedUrl } from '../shared/focus';
+import { domainOf } from './lib/derive';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BrowserState, LogRecord, PermissionPrompt } from '../shared/types';
 import { Sidebar } from './components/Sidebar';
@@ -20,6 +25,8 @@ import type { Command } from './lib/commands';
 import { VisualHistoryPage } from './pages/VisualHistoryPage';
 import { TabMapPage } from './pages/TabMapPage';
 import { InsightsPage } from './pages/InsightsPage';
+import { TimeMachinePage } from './pages/TimeMachinePage';
+import { ResearchPanel } from './components/ResearchPanel';
 import { SettingsPage } from './pages/SettingsPage';
 import {
   canBackToOpener,
@@ -57,9 +64,18 @@ export function App() {
   const inspectorOpenNow = compact ? compactInspectorOpen : inspectorOpen;
   const toggleSidebar = () =>
     compact ? setCompactSidebarOpen((v) => !v) : setSidebarCollapsed((v) => !v);
-  const toggleInspector = () =>
+  const toggleInspector = () => {
+    setAssistantOpen(false);
+    if (assistantOpen && inspectorOpenNow) return;
     compact ? setCompactInspectorOpen((v) => !v) : setInspectorOpen((v) => !v);
+  };
+  const toggleAssistant = () => setAssistantOpen((v) => !v);
   const [commandOpen, setCommandOpen] = useState(false);
+  // Split View: which two tabs, and how the width is shared. Layout, not
+  // history: each tab keeps its own path whichever pane it is in.
+  const [split, setSplit] = useState<SplitState | null>(null);
+  // The Research Assistant and the engine inspector share the right edge: one at a time.
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [prompts, setPrompts] = useState<PermissionPrompt[]>([]);
   const errorTimer = useRef<number | null>(null);
   const { bookmarks, apply: applyBookmarks } = useBookmarks(state);
@@ -84,6 +100,20 @@ export function App() {
     if (errorTimer.current) window.clearTimeout(errorTimer.current);
     errorTimer.current = window.setTimeout(() => setError(null), 3000);
   }, []);
+
+  // Focus Mode. A session ending by itself says so.
+  const [focusSettings] = useFocusSettings();
+  const focusFinished = useCallback(() => flash('Focus session complete.'), [flash]);
+  const focus = useFocusSession(focusSettings, focusFinished);
+  const focusOn = !!focus.session;
+  const toggleFocus = useCallback(() => (focusOn ? focus.end() : focus.start()), [focusOn, focus]);
+  useEffect(
+    () =>
+      window.orbis.onFocusBlocked((url) =>
+        flash(`${domainOf(url)} is paused while Focus Mode is on.`),
+      ),
+    [flash],
+  );
 
   const run = useCallback(
     async (fn: () => Promise<{ ok: boolean; reason?: string }>) => {
@@ -156,15 +186,50 @@ export function App() {
     setDestination('web');
   }, [activeTab, destination, run]);
 
+  // Split View ends when one of its tabs closes or leaves this workspace.
+  useEffect(() => {
+    if (!split || !state) return;
+    const ok = (id: string) => state.tabs[id]?.workspaceId === state.activeWorkspaceId;
+    if (!ok(split.left) || !ok(split.right)) setSplit(null);
+  }, [split, state]);
+  const splitShown =
+    !!split &&
+    destination === 'web' &&
+    (state?.activeTabId === split.left || state?.activeTabId === split.right);
+
+  /** Show a tab beside the active one, or end Split View. */
+  const toggleSplit = useCallback(async () => {
+    if (splitShown) {
+      setSplit(null);
+      return;
+    }
+    const active = state?.activeTabId;
+    if (!active) return;
+    const other = await window.orbis.showSplitMenu();
+    if (!other) return;
+    setSplit({ left: active, right: other, ratio: 0.5 });
+    setDestination('web');
+  }, [splitShown, state?.activeTabId]);
+
   // The webpage is a native view, so it cannot be covered by DOM. Showing an
   // internal page means explicitly telling the main process to hide it. A failed
   // load leaves that view blank, so it is hidden then too, uncovering the error
   // panel PageArea draws underneath.
   const loadError = activeTab?.loadError ?? null;
+  // A tab on a site Focus Mode keeps closed is covered while the session runs.
+  const shownEntry =
+    activeTab && activeTab.currentIndex >= 0 ? activeTab.entries[activeTab.currentIndex] : null;
+  const focusBlockedHere =
+    !!focus.session &&
+    destination === 'web' &&
+    !!shownEntry &&
+    isBlockedUrl(shownEntry.url, focus.session.blocked);
   useEffect(() => {
     // The Command Center is DOM too, so the page is hidden while it is open.
-    void window.orbis.setViewSuppressed(isInternal(destination) || !!loadError || commandOpen);
-  }, [destination, loadError, commandOpen]);
+    void window.orbis.setViewSuppressed(
+      isInternal(destination) || !!loadError || commandOpen || focusBlockedHere,
+    );
+  }, [destination, loadError, commandOpen, focusBlockedHere]);
 
   // Keyboard shortcuts. Cmd/Ctrl+L lives in the Toolbar, next to the input it
   // focuses.
@@ -204,6 +269,12 @@ export function App() {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
       const key = e.key.toLowerCase();
+      // Cmd/Ctrl+Shift+F: start or end Focus Mode.
+      if (e.shiftKey && key === 'f') {
+        e.preventDefault();
+        toggleFocus();
+        return;
+      }
       // Cmd/Ctrl+1..8: that tab; 9: the last tab.
       if (/^[1-9]$/.test(key) && !e.shiftKey && !e.altKey) {
         e.preventDefault();
@@ -236,7 +307,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [run, state?.activeTabId, state?.tabOrder, goBack, goForward]);
+  }, [run, state?.activeTabId, state?.tabOrder, goBack, goForward, toggleFocus]);
 
   // Websites waiting for an answer: read once, then kept current by pushes.
   useEffect(() => {
@@ -310,6 +381,12 @@ export function App() {
       case 'close':
         void run(() => window.orbis.closeTab(tabId));
         return;
+      case 'split':
+        if (state.activeTabId && state.activeTabId !== tabId) {
+          setSplit({ left: state.activeTabId, right: tabId, ratio: 0.5 });
+          setDestination('web');
+        }
+        return;
       case 'close-others':
         // Other tabs in the same workspace; other workspaces are left alone.
         for (const id of state.tabOrder) {
@@ -369,35 +446,82 @@ export function App() {
           case 'toggle-inspector':
             toggleInspector();
             return;
+          case 'group-tab':
+            if (state.activeTabId) void run(() => window.orbis.groupTabs([state.activeTabId!]));
+            return;
+          case 'group-by-site':
+            void run(() => window.orbis.groupBySite());
+            return;
+          case 'toggle-split':
+            void toggleSplit();
+            return;
+          case 'toggle-focus':
+            toggleFocus();
+            return;
+          case 'save-snapshot':
+            void window.orbis.takeSnapshot().then(() => setDestination('time-machine'));
+            return;
+          case 'toggle-assistant':
+            toggleAssistant();
+            return;
         }
     }
   };
 
   return (
     <div className="flex h-full bg-bg">
-      <Sidebar
-        state={state}
-        active={destination}
-        collapsed={sidebarCollapsedNow}
-        onNavigate={setDestination}
-        onToggleCollapse={toggleSidebar}
-      />
+      {!focus.session?.hideSidebar && (
+        <Sidebar
+          state={state}
+          active={destination}
+          collapsed={sidebarCollapsedNow}
+          onNavigate={setDestination}
+          onToggleCollapse={toggleSidebar}
+          focusOn={focusOn}
+          onToggleFocus={toggleFocus}
+          splitOn={splitShown}
+          splitBlocked={
+            current && destination === 'web'
+              ? null
+              : 'Split View shows two web pages; open a page first'
+          }
+          onToggleSplit={() => void toggleSplit()}
+          assistantOpen={assistantOpen}
+          onToggleAssistant={toggleAssistant}
+        />
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TabStrip
-          state={state}
-          clearTrafficLights={sidebarCollapsedNow}
-          onSwitch={(id) => {
-            void run(() => window.orbis.switchTab(id));
-            setDestination('web');
-          }}
-          onClose={(id) => void run(() => window.orbis.closeTab(id))}
-          onMenu={(id) => void showTabMenu(id)}
-          onNew={() => {
-            void run(() => window.orbis.newTab());
-            setDestination('start');
-          }}
-        />
+        {focus.session && <FocusBar session={focus.session} now={focus.now} onEnd={focus.end} />}
+        {!focus.session?.hideTabs && (
+          <TabStrip
+            state={state}
+            clearTrafficLights={sidebarCollapsedNow && !focus.session}
+            onSwitch={(id) => {
+              void run(() => window.orbis.switchTab(id));
+              setDestination('web');
+            }}
+            onClose={(id) => void run(() => window.orbis.closeTab(id))}
+            onMenu={(id) => void showTabMenu(id)}
+            splitTabIds={split ? [split.left, split.right] : []}
+            onGroupMenu={async (groupId) => {
+              const choice = await window.orbis.showGroupMenu(groupId);
+              if (choice === 'new-tab') setDestination('start');
+              return choice === 'rename';
+            }}
+            onToggleGroup={(groupId) => {
+              const g = state.groups[groupId];
+              if (g) void run(() => window.orbis.updateGroup(groupId, { collapsed: !g.collapsed }));
+            }}
+            onRenameGroup={(groupId, name) =>
+              void run(() => window.orbis.updateGroup(groupId, { name }))
+            }
+            onNew={() => {
+              void run(() => window.orbis.newTab());
+              setDestination('start');
+            }}
+          />
+        )}
 
         <div className="flex items-center gap-1 bg-surface pr-2">
           <div className="min-w-0 flex-1">
@@ -424,8 +548,19 @@ export function App() {
             />
           </div>
           <IconButton
-            label={inspectorOpenNow ? 'Hide engine inspector' : 'Show engine inspector'}
-            active={inspectorOpenNow}
+            label={splitShown ? 'Close Split View' : 'Split View: show another tab beside this one'}
+            active={splitShown}
+            disabled={!splitShown && (!current || destination !== 'web')}
+            disabledHint="Split View shows two web pages; open a page first"
+            onClick={() => void toggleSplit()}
+          >
+            <Columns2 size={15} />
+          </IconButton>
+          <IconButton
+            label={
+              inspectorOpenNow && !assistantOpen ? 'Hide engine inspector' : 'Show engine inspector'
+            }
+            active={inspectorOpenNow && !assistantOpen}
             onClick={toggleInspector}
           >
             <PanelRight size={15} />
@@ -458,6 +593,30 @@ export function App() {
               onRetry={() => void run(() => window.orbis.reload())}
               onNavigate={(url) => void navigate(url)}
             />
+            {splitShown && split && (
+              <SplitPanes
+                state={state}
+                split={split}
+                onRatio={(ratio) => setSplit((s) => (s ? { ...s, ratio } : s))}
+                onFocusPane={(id) => void run(() => window.orbis.switchTab(id))}
+                onSwap={() =>
+                  setSplit((s) => (s ? { left: s.right, right: s.left, ratio: 1 - s.ratio } : s))
+                }
+                onClosePane={(id) => {
+                  const other = id === split.left ? split.right : split.left;
+                  setSplit(null);
+                  void run(() => window.orbis.switchTab(other));
+                }}
+              />
+            )}
+            {focusBlockedHere && shownEntry && (
+              <FocusBlockedPanel
+                site={domainOf(shownEntry.url)}
+                canBack={canBack}
+                onBack={goBack}
+                onEnd={focus.end}
+              />
+            )}
             {isInternal(destination) && (
               <div className="absolute inset-0 overflow-hidden bg-bg">
                 {destination === 'start' && (
@@ -491,6 +650,9 @@ export function App() {
                   />
                 )}
                 {destination === 'insights' && <InsightsPage state={state} />}
+                {destination === 'time-machine' && (
+                  <TimeMachinePage onRestored={() => setDestination('web')} />
+                )}
                 {destination === 'settings' && (
                   <SettingsPage
                     state={state}
@@ -514,16 +676,31 @@ export function App() {
                 hasPage: !!savable,
                 bookmarked: !!savedAs,
                 sidebarCollapsed: sidebarCollapsedNow,
-                inspectorOpen: inspectorOpenNow,
+                inspectorOpen: inspectorOpenNow && !assistantOpen,
+                splitOpen: splitShown,
+                canSplit: !!current && destination === 'web',
+                focusOn,
+                assistantOpen,
               }}
               onRun={runCommand}
               onClose={() => setCommandOpen(false)}
             />
           )}
 
-          {inspectorOpenNow && (
+          {assistantOpen && (
+            <ResearchPanel
+              hasPage={!!current && destination === 'web'}
+              pageTitle={current?.title ?? null}
+              onOpenTab={(id) => {
+                void run(() => window.orbis.switchTab(id));
+                setDestination('web');
+              }}
+              onOpenSettings={() => setDestination('settings')}
+              onClose={() => setAssistantOpen(false)}
+            />
+          )}
+          {inspectorOpenNow && !focusOn && !assistantOpen && (
             <Inspector
-              state={state}
               activeTab={activeTab}
               lastRecord={lastRecord}
               onClose={() => (compact ? setCompactInspectorOpen(false) : setInspectorOpen(false))}
@@ -539,6 +716,12 @@ function humanise(reason: string): string {
   switch (reason) {
     case 'INVALID_URL':
       return "That doesn't look like a web address.";
+    case 'BLOCKED_BY_FOCUS':
+      return 'That site is paused while Focus Mode is on.';
+    case 'INVALID_NAME':
+      return 'Names can be at most 40 characters.';
+    case 'NO_SUCH_GROUP':
+      return 'That group no longer exists.';
     case 'NO_PREVIOUS_PAGE':
       return 'No previous page in this tab.';
     case 'BOOKMARKS_FULL':

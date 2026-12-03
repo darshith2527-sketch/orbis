@@ -25,7 +25,8 @@ export type PageMenuAction =
   | 'reload';
 
 export type MenuItemOf<A extends string> =
-  { action: A; label: string; enabled: boolean } | 'separator';
+  | { action: A; label: string; enabled: boolean }
+  | 'separator';
 export type PageMenuItem = MenuItemOf<PageMenuAction>;
 
 /** The parts of Electron's context-menu params the menu looks at. */
@@ -121,7 +122,17 @@ export function pageMenuItems(p: PageMenuInput): PageMenuItem[] {
 }
 
 export type TabMenuAction =
-  'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | `move:${string}`;
+  | 'reload'
+  | 'duplicate'
+  | 'copy-link'
+  | 'split'
+  | 'close'
+  | 'close-others'
+  | 'group-new'
+  | 'group-remove'
+  | 'group-by-site'
+  | `group:${string}`
+  | `move:${string}`;
 
 /** The right-click menu on a tab in the tab strip. */
 export function tabMenuItems(t: {
@@ -130,14 +141,32 @@ export function tabMenuItems(t: {
   tabCount: number;
   /** Workspaces the tab could move to: every one except its own. */
   otherWorkspaces?: { id: string; name: string }[];
+  /** Whether the tab is in a group. */
+  grouped?: boolean;
+  /** Groups in the tab's workspace it could join: every one except its own. */
+  otherGroups?: { id: string; name: string }[];
+  /** Whether the tab can be shown beside the active tab in Split View. */
+  canSplit?: boolean;
 }): MenuItemOf<TabMenuAction>[] {
   const items: MenuItemOf<TabMenuAction>[] = [];
   if (t.hasPage) {
     items.push({ action: 'reload', label: 'Reload', enabled: true });
     items.push({ action: 'duplicate', label: 'Duplicate', enabled: true });
     items.push({ action: 'copy-link', label: 'Copy Link', enabled: true });
+    if (t.canSplit) items.push({ action: 'split', label: 'Open in Split View', enabled: true });
     items.push('separator');
   }
+  items.push({ action: 'group-new', label: 'Add Tab to New Group', enabled: true });
+  for (const g of t.otherGroups ?? []) {
+    items.push({
+      action: `group:${g.id}`,
+      label: `Add Tab to “${g.name || 'Unnamed group'}”`,
+      enabled: true,
+    });
+  }
+  if (t.grouped) items.push({ action: 'group-remove', label: 'Remove from Group', enabled: true });
+  items.push({ action: 'group-by-site', label: 'Group Tabs by Site', enabled: t.tabCount > 1 });
+  items.push('separator');
   // The last tab stays open, as the close button on it does.
   items.push({ action: 'close', label: 'Close Tab', enabled: t.tabCount > 1 });
   items.push({
@@ -154,4 +183,44 @@ export function tabMenuItems(t: {
     }
   }
   return items;
+}
+
+export type GroupMenuAction =
+  | 'rename'
+  | 'new-tab'
+  | 'toggle'
+  | 'ungroup'
+  | 'close-group'
+  | `color:${string}`;
+
+const COLOR_LABEL: Record<string, string> = {
+  violet: 'Violet',
+  blue: 'Blue',
+  green: 'Green',
+  amber: 'Amber',
+  rose: 'Rose',
+};
+
+/** The right-click menu on a tab group's label. */
+export function groupMenuItems(g: {
+  collapsed: boolean;
+  color: string;
+  colors: readonly string[];
+  /** Closing the group would close the workspace's last tab. */
+  holdsAllTabs: boolean;
+}): MenuItemOf<GroupMenuAction>[] {
+  return [
+    { action: 'new-tab', label: 'New Tab in Group', enabled: true },
+    { action: 'rename', label: 'Rename Group…', enabled: true },
+    { action: 'toggle', label: g.collapsed ? 'Expand Group' : 'Collapse Group', enabled: true },
+    'separator',
+    ...g.colors.map((c) => ({
+      action: `color:${c}` as const,
+      label: `${c === g.color ? '✓ ' : '   '}${COLOR_LABEL[c] ?? c}`,
+      enabled: c !== g.color,
+    })),
+    'separator',
+    { action: 'ungroup', label: 'Ungroup', enabled: true },
+    { action: 'close-group', label: 'Close Group', enabled: !g.holdsAllTabs },
+  ];
 }

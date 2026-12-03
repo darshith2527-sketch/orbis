@@ -495,3 +495,71 @@ Verified in the running app (fresh profile, built app):
 Not verified with a real key press: Backspace inside a text field. The test tool sent it through
 accessibility instead of as a keystroke. The guard is in code (`BACKSPACE_IS_BACK` in
 `view-manager.ts`, `isEditable` in `App.tsx`).
+
+## Phase 4 completed: signature features — 2026-12-03
+
+All ten signature features now work in the app. Built in this round:
+
+- **Smart Tab Groups** (`engine/groups.ts`). Create a group from a tab's menu or ⌘K. Rename by
+  double-clicking its label, recolour, fold and unfold, add a new tab to it, ungroup it or close it.
+  Move tabs between groups. "Group Tabs by Site" groups tabs from the same site. A link opened from
+  a grouped tab joins the group. New invariant **I12**: each group has at least one tab, its tabs
+  sit together in one run, and it stays in one workspace. Saved in `session.json` (version 3).
+- **Split View** (`SplitPanes.tsx`, `ViewManager.setSplit`). Shows two native page views side by
+  side. Clicking a pane makes its tab active, so Back, Forward and the address bar act on that pane.
+  The divider can be dragged or moved with the arrow keys. Panes can be swapped or closed.
+- **Focus Mode** (`focusMode.ts`, `FocusBar.tsx`, `shared/focus.ts`). Start it with ⌘⇧F. It hides
+  the tab strip, sidebar and inspector, and can run on a timer. It can also keep chosen sites
+  closed: the main process refuses them in the address bar, in links and in new windows. A tab
+  already on a blocked site is covered, not closed.
+- **Session Time Machine** (`persistence/snapshots.ts`, `engine/restore.ts`,
+  `TimeMachinePage.tsx`).
+  - Snapshots are taken every 10 minutes when tabs have changed, on quit, and on demand.
+  - Restore can put a snapshot beside the current session, or replace it after confirmation. A
+    replace saves the current session as a snapshot first.
+  - Restored workspaces, tabs, groups and entries all get fresh ids. Their entries are marked
+    `copyOf`, so they don't count as new visits.
+  - A restore is one engine action, `SESSION_RESTORED`, validated like any other.
+- **Browsing Insights**:
+  - date ranges (today, 7 days, 30 days, all) and a site filter;
+  - visits by day and by hour, busiest hour, and "sittings" (runs of visits with no gap over
+    30 minutes).
+  - Still no time-on-site figure.
+- **Research Assistant** (`main/assistant.ts`, `shared/assistant.ts`, `ResearchPanel.tsx`).
+  - Uses Claude `claude-opus-5-5` through the official `@anthropic-ai/sdk` with the user's own key.
+  - The key never reaches the window. It is encrypted with Electron `safeStorage`, or kept in
+    memory where there is no keychain.
+  - Page text is read with `innerText` in an isolated world: 40,000 characters per page,
+    120,000 in total.
+  - Answers stream into the panel and cite numbered sources; each source switches to its tab.
+  - Each answer shows its token use.
+  - Bad-key, rate-limit, overload, network and refusal errors are explained in plain words.
+  - Requests use server-side fallbacks (`fallbacks: 'default'`, beta
+    `server-side-fallback-2026-07-01`).
+
+The engine inspector's action log has been removed from the screen. It was clutter. The engine
+still logs and validates every action, and the inspector keeps the tab's path and the invariant
+badge.
+
+Tests: 348 unit tests, all passing (groups, restore, snapshots, focus, insights helpers,
+assistant helpers). Typecheck is clean.
+
+Verified in the running app (Xvfb, built app, local test pages):
+
+- **Groups.** Create, fold, rename, remove and group by site all work, and the engine stays valid.
+- **Split View.** Both pages appear in the real composite. Clicking a pane focuses it. Each pane
+  keeps its own history, and Back works in the focused pane. Resize, swap and close-pane work.
+- **Time Machine.**
+  - Save and restore beside work: open tabs are kept, restored paths are intact, and the restored
+    active page loads.
+  - Replace saves a "Before restore" snapshot first and leaves exactly the snapshot's tabs.
+- **Insights.** The charts render, and the Today and 7-day ranges switch.
+- **Focus Mode.**
+  - The bar shows and the tab strip and sidebar are hidden.
+  - A blocked site is refused with `BLOCKED_BY_FOCUS` while other sites open normally.
+  - Ending the session brings everything back and lifts the block.
+- **Assistant.**
+  - It asks for a key first and rejects a malformed one.
+  - With a well-formed test key, the request went to Anthropic. The rejection was shown as "did
+    not accept the API key", and the page was listed as source [1].
+  - Not verified: a real answer, which needs a real key.

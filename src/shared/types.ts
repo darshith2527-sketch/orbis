@@ -88,6 +88,8 @@ export interface Tab {
   openerTabId?: string;
   /** The workspace this tab belongs to. Every tab is in exactly one. */
   workspaceId: string;
+  /** The tab group this tab is in, if any. The group is in the same workspace. */
+  groupId?: string;
   createdAt: number;
 }
 
@@ -124,7 +126,14 @@ export type ActionType =
   | 'WORKSPACE_RENAMED'
   | 'WORKSPACE_DELETED'
   | 'TAB_MOVED'
-  | 'URL_REPLACED';
+  | 'URL_REPLACED'
+  | 'GROUP_CREATED'
+  | 'GROUP_UPDATED'
+  | 'TAB_GROUPED'
+  | 'GROUP_UNGROUPED'
+  | 'GROUP_CLOSED'
+  | 'TABS_GROUPED_BY_SITE'
+  | 'SESSION_RESTORED';
 
 export type Outcome = 'OK' | 'REFUSED' | 'ROLLED_BACK';
 
@@ -160,10 +169,23 @@ export type ReasonCode =
   | 'CANNOT_CLOSE_LAST_TAB'
   | 'NO_SUCH_WORKSPACE'
   | 'CANNOT_DELETE_LAST_WORKSPACE'
-  | 'INVALID_NAME';
+  | 'INVALID_NAME'
+  | 'NO_SUCH_GROUP'
+  | 'INVALID_SNAPSHOT';
 
 export type InvariantId =
-  'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'I8' | 'I9' | 'I10' | 'I11';
+  | 'I1'
+  | 'I2'
+  | 'I3'
+  | 'I4'
+  | 'I5'
+  | 'I6'
+  | 'I7'
+  | 'I8'
+  | 'I9'
+  | 'I10'
+  | 'I11'
+  | 'I12';
 
 export interface InvariantFailure {
   id: InvariantId;
@@ -201,6 +223,21 @@ export interface Workspace {
   createdAt: number;
 }
 
+/**
+ * A named, coloured run of tabs within one workspace, which the tab strip can
+ * fold away. Its tabs always sit next to each other in the strip.
+ */
+export interface TabGroup {
+  id: string;
+  /** May be empty: an unnamed group shows only its colour. */
+  name: string;
+  color: WorkspaceColor;
+  /** Folded in the tab strip: only the group's label shows (and the active tab). */
+  collapsed: boolean;
+  workspaceId: string;
+  createdAt: number;
+}
+
 export interface BrowserState {
   tabs: Record<string, Tab>;
   /** Left-to-right order of every tab; the strip shows the active workspace's, in this order. */
@@ -212,6 +249,8 @@ export interface BrowserState {
   workspaceOrder: string[];
   activeWorkspaceId: string;
   nextWorkspaceSeq: number;
+  groups: Record<string, TabGroup>;
+  nextGroupSeq: number;
   relationships: TabRelationship[];
   log: LogRecord[];
   nextTabSeq: number;

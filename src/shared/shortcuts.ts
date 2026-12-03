@@ -29,6 +29,8 @@ export const SHORTCUT_KEYS = [
   // Ctrl+Tab and Ctrl+Shift+Tab, on every platform as in other browsers.
   'next-tab',
   'prev-tab',
+  // Cmd/Ctrl+Shift+F: start or end Focus Mode.
+  'focus',
 ] as const;
 export type ShortcutKey = (typeof SHORTCUT_KEYS)[number];
 
@@ -48,11 +50,11 @@ export function shortcutFor(input: KeyInput, isMac: boolean): ShortcutKey | null
   if (input.key === 'Tab' && input.control && !input.meta) {
     return input.shift ? 'prev-tab' : 'next-tab';
   }
-  if (input.shift) return null;
   const mod = isMac ? input.meta && !input.control : input.control && !input.meta;
   if (!mod) return null;
   const key = input.key.toLowerCase();
-  if (key === 'next-tab' || key === 'prev-tab') return null; // names, not keys
+  if (input.shift) return key === 'f' ? 'focus' : null;
+  if (key === 'next-tab' || key === 'prev-tab' || key === 'focus') return null; // names, not keys
   return (SHORTCUT_KEYS as readonly string[]).includes(key) ? (key as ShortcutKey) : null;
 }
 
@@ -67,6 +69,7 @@ export function isShortcutKey(v: unknown): v is ShortcutKey {
 export function replayFor(key: ShortcutKey): KeyboardEventInit {
   if (key === 'next-tab') return { key: 'Tab', ctrlKey: true };
   if (key === 'prev-tab') return { key: 'Tab', ctrlKey: true, shiftKey: true };
+  if (key === 'focus') return { key: 'F', metaKey: true, ctrlKey: true, shiftKey: true };
   return { key, metaKey: true, ctrlKey: true };
 }
 

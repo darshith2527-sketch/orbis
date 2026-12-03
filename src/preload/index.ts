@@ -10,7 +10,12 @@ import {
   type Rect,
   type StatePayload,
   type TabMenuChoice,
+  type GroupMenuChoice,
+  type GroupChange,
+  type SplitLayout,
+  type SnapshotSummary,
 } from '../shared/ipc';
+import type { AssistantEvent, AssistantRequest, AssistantStatus } from '../shared/assistant';
 
 /**
  * The preload bridge.
@@ -84,8 +89,60 @@ const api = {
     ipcRenderer.invoke(CHANNELS.deleteWorkspace, workspaceId),
   showTabMenu: (tabId: string): Promise<TabMenuChoice> =>
     ipcRenderer.invoke(CHANNELS.showTabMenu, tabId),
+  /** Put tabs in a new group (in strip order, starting where the first was). */
+  groupTabs: (tabIds: string[], name?: string): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.groupTabs, tabIds, name),
+  /** Rename, recolour, fold or unfold a group. */
+  updateGroup: (groupId: string, change: GroupChange): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.updateGroup, groupId, change),
+  /** Move a tab into a group, or out of its group with null. */
+  setTabGroup: (tabId: string, groupId: string | null): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.setTabGroup, tabId, groupId),
+  /** Group this workspace's ungrouped tabs by site, where a site has two or more. */
+  groupBySite: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.groupBySite),
+  showGroupMenu: (groupId: string): Promise<GroupMenuChoice> =>
+    ipcRenderer.invoke(CHANNELS.showGroupMenu, groupId),
   setViewBounds: (rect: Rect): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewBounds, rect),
+  /** Research Assistant: whether a key is set, and how it is kept. */
+  assistantStatus: (): Promise<AssistantStatus> => ipcRenderer.invoke(CHANNELS.assistantStatus),
+  /** Keep an API key. Resolves null if it does not look like one. */
+  assistantSetKey: (key: string): Promise<AssistantStatus | null> =>
+    ipcRenderer.invoke(CHANNELS.assistantSetKey, key),
+  assistantClearKey: (): Promise<AssistantStatus> => ipcRenderer.invoke(CHANNELS.assistantClearKey),
+  /** Ask about the open page; the answer arrives through onAssistantEvent. */
+  assistantAsk: (req: AssistantRequest): Promise<boolean> =>
+    ipcRenderer.invoke(CHANNELS.assistantAsk, req),
+  assistantCancel: (requestId: string): Promise<void> =>
+    ipcRenderer.invoke(CHANNELS.assistantCancel, requestId),
+  onAssistantEvent: (handler: (e: AssistantEvent) => void): (() => void) => {
+    const listener = (_e: unknown, ev: AssistantEvent) => handler(ev);
+    ipcRenderer.on(CHANNELS.assistantEvent, listener);
+    return () => ipcRenderer.removeListener(CHANNELS.assistantEvent, listener);
+  },
+  /** Session Time Machine: every snapshot, newest first. */
+  listSnapshots: (): Promise<SnapshotSummary[]> => ipcRenderer.invoke(CHANNELS.listSnapshots),
+  /** Save what is open now as a snapshot. */
+  takeSnapshot: (): Promise<SnapshotSummary[]> => ipcRenderer.invoke(CHANNELS.takeSnapshot),
+  deleteSnapshot: (id: string): Promise<SnapshotSummary[]> =>
+    ipcRenderer.invoke(CHANNELS.deleteSnapshot, id),
+  /** Put a snapshot back: beside what is open (`add`) or in its place (`replace`). */
+  restoreSnapshot: (id: string, mode: 'add' | 'replace'): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.restoreSnapshot, id, mode),
+  /** Focus Mode: sites to keep closed while a session runs; null when it ends. */
+  setFocusBlocks: (sites: string[] | null): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.setFocusBlocks, sites),
+  /** A page tried to open a site Focus Mode is keeping closed. */
+  onFocusBlocked: (handler: (url: string) => void): (() => void) => {
+    const listener = (_e: unknown, url: string) => handler(url);
+    ipcRenderer.on(CHANNELS.focusBlocked, listener);
+    return () => ipcRenderer.removeListener(CHANNELS.focusBlocked, listener);
+  },
+  /** Show two tabs side by side (Split View), or one again with null. */
+  setSplitView: (layout: SplitLayout | null): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.setSplitView, layout),
+  /** Ask which tab to show beside the active one. Resolves with its id, or null. */
+  showSplitMenu: (): Promise<string | null> => ipcRenderer.invoke(CHANNELS.showSplitMenu),
   setViewSuppressed: (value: boolean): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewSuppressed, value),
 

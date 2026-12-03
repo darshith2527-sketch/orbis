@@ -1,6 +1,7 @@
 import type { ActionResult, BrowserState } from '../../shared/types';
 import type { Clock } from './clock';
 import { cloneState, createTab } from './state';
+import { pruneEmptyGroups } from './groups';
 
 /**
  * Tab lifecycle handlers.
@@ -33,6 +34,9 @@ export function openTab(
   next.nextTabSeq += 1;
 
   if (opener) {
+    // A tab opened from a grouped tab joins its group, as in Chrome.
+    const openerGroup = next.tabs[opener].groupId;
+    if (openerGroup) next.tabs[id].groupId = openerGroup;
     // Insert directly to the right of the opener, as browsers do.
     const at = next.tabOrder.indexOf(opener);
     next.tabOrder.splice(at + 1, 0, id);
@@ -89,11 +93,13 @@ export function closeTab(state: BrowserState, params: { tabId: string }): Action
   const ws = next.workspaces[tab.workspaceId];
   if (ws.lastActiveTabId === params.tabId) ws.lastActiveTabId = successor;
   if (next.activeTabId === params.tabId) next.activeTabId = successor;
+  // A group whose last tab closed goes with it.
+  const removedGroups = pruneEmptyGroups(next);
 
   return {
     ok: true,
     state: next,
-    detail: { tabId: params.tabId, successorTabId: next.activeTabId },
+    detail: { tabId: params.tabId, successorTabId: next.activeTabId, removedGroups },
   };
 }
 
@@ -132,6 +138,7 @@ export function duplicateTab(
     title: source.title,
     entries,
     currentIndex: source.currentIndex,
+    ...(source.groupId ? { groupId: source.groupId } : {}),
   };
   next.nextTabSeq += 1;
   next.nextEntrySeq = seq;

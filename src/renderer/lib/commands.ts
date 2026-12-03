@@ -22,7 +22,13 @@ export type ActionName =
   | 'close-tab'
   | 'duplicate-tab'
   | 'toggle-sidebar'
-  | 'toggle-inspector';
+  | 'toggle-inspector'
+  | 'group-tab'
+  | 'group-by-site'
+  | 'toggle-split'
+  | 'toggle-focus'
+  | 'save-snapshot'
+  | 'toggle-assistant';
 
 export type CommandEffect =
   | { type: 'navigate'; url: string }
@@ -50,6 +56,12 @@ export interface CommandContext {
   bookmarked: boolean;
   sidebarCollapsed: boolean;
   inspectorOpen: boolean;
+  /** Split View is showing two tabs. */
+  splitOpen?: boolean;
+  /** Another tab with a page could go beside this one. */
+  canSplit?: boolean;
+  focusOn?: boolean;
+  assistantOpen?: boolean;
 }
 
 export interface CommandSources {
@@ -151,6 +163,24 @@ export function buildCommands({ state, bookmarks, visits, context }: CommandSour
     action('duplicate-tab', 'Duplicate tab', 'Open a copy of this tab, with its history');
   }
   if (state.activeTabId) action('close-tab', 'Close tab', 'Close the current tab', '⌘W');
+  if (state.activeTabId)
+    action('group-tab', 'Add tab to new group', 'Start a tab group with this tab');
+  action('group-by-site', 'Group tabs by site', 'Put tabs from the same site into named groups');
+  if (context.splitOpen) action('toggle-split', 'Close Split View', 'Show one page again');
+  else if (context.canSplit)
+    action('toggle-split', 'Split View', 'Show another tab beside this one');
+  action(
+    'toggle-focus',
+    context.focusOn ? 'End Focus Mode' : 'Start Focus Mode',
+    context.focusOn ? 'Bring the tabs and sidebar back' : 'Hide distractions while you work',
+    '⌘⇧F',
+  );
+  action('save-snapshot', 'Save session snapshot', 'Keep this set of tabs in the Time Machine');
+  action(
+    'toggle-assistant',
+    context.assistantOpen ? 'Close Research Assistant' : 'Research Assistant',
+    'Summarise or ask about this page',
+  );
   action(
     'toggle-sidebar',
     context.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar',

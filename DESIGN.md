@@ -143,15 +143,22 @@ Two of these exist specifically to keep the interface honest:
 │  Start     │                                          │  path        │
 │  History   │        webpage, or an ORBIS page         │              │
 │  Visual    │        (native view, composited)         │  ──────────  │
-│  Tab map   │                                          │  action log  │
-│  Insights  │                                          │  + verdict   │
+│  Tab map   │                                          │  verdict     │
+│  Insights  │                                          │              │
 │  Settings  │                                          │              │
-│  ───────   │                                          │              │
-│  Planned   │                                          │              │
+│  ───────   │                                          │  (or the     │
+│  Tools     │                                          │  Research    │
+│            │                                          │  assistant)  │
 └────────────┴──────────────────────────────────────────┴──────────────┘
 ```
 
 Both rails collapse. The webpage keeps the centre and the most space.
+
+The right rail holds one panel at a time: the engine inspector, or the Research Assistant. Phase 4's
+other features add no new chrome. Tab groups live in the tab strip as a coloured label before their
+tabs. Split View divides the page area under slim pane headers. Focus Mode swaps the tab strip for
+a one-line bar. The Time Machine is a page like History. The sidebar's Tools section switches Split
+View, Focus Mode and the assistant on and off.
 
 ## Tabs
 

@@ -48,7 +48,7 @@ Last updated: 2026-12-04 (Phase 3: one design system across every screen)
 | ✅ | Invalid URLs | Empty, malformed and over-long input refused with history untouched; `javascript:`, `file:` and `chrome:` become web searches, never opened |
 | ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch, and a hard kill (`kill -9`): tabs, paths and positions came back exactly; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
 | ✅ | Action logging | Every action, contiguous sequence numbers |
-| ✅ | History consistency validation | 10 invariants checked after every action |
+| ✅ | History consistency validation | 12 invariants checked after every action |
 | ✅ | Edge-case tests | 272 automated tests, plus a 37-check live walkthrough of this whole phase (`IMPLEMENTATION_STATUS.md`) |
 
 ## Phase 3 — Professional browser interface
@@ -74,14 +74,14 @@ Last updated: 2026-12-04 (Phase 3: one design system across every screen)
 | --- | --- | --- |
 | ✅ | 1. Visual History Map | Every page visited (open tabs, closed tabs, past sessions), grouped by site, joined by the navigations actually made — the engine records where each visit came from. Zoom (wheel, pinch, buttons, keys), pan, select, focus on a page's neighbours, filter, time range, open. Verified in the running app |
 | ✅ | 2. Workspaces | Named, coloured sets of tabs; create, switch, rename, recolour, delete; move a tab from its right-click menu. Each keeps its own tabs and last-used tab. Engine invariant I11; saved across restarts. Verified in the running app |
-| ⬜ | 3. Smart Tab Groups | |
+| ✅ | 3. Smart Tab Groups | Group from a tab's right-click menu or the Command Center; name, recolour, collapse and expand from the group's label (double-click renames); add, move between and remove from groups; "Group Tabs by Site" names groups after the site. A link opened from a grouped tab joins its group. Engine invariant I12 (each group one contiguous run in one workspace); saved across restarts. Verified in the running app |
 | ✅ | 4. Universal Command Center (⌘K) | Searches open tabs, bookmarks, history, ORBIS pages and actions; opens typed addresses and web searches; keyboard-first. Verified with real key presses |
-| 🟡 | 5. Session Time Machine | Restores the last session only; no browsable snapshots |
-| ⬜ 👤 | 6. AI Research Assistant | Needs your choice of AI provider, and who pays for usage |
+| ✅ | 5. Session Time Machine | Snapshots every 10 minutes while tabs change, on quit and on demand (⌘K → Save session snapshot); browse them by day, look inside, restore beside the current session or replace it. A replace saves the current session first, so it can be undone; restored tabs get fresh ids, so nothing collides. Verified in the running app |
+| ✅ | 6. AI Research Assistant | Claude (`claude-opus-5-5`) through Anthropic's API with the user's own key, billed to them; key kept encrypted by the OS keychain (memory only where there is none). Side panel: summarise the page, ask and follow up, optionally read the other tabs in the workspace; answers cite numbered sources that open their tab; token use shown; rate-limit, bad-key, network and refusal errors explained. Server-side fallbacks on. Nothing sent until asked. Verified in the running app up to Anthropic's reply (a test key was refused as expected); a real answer needs a real key |
 | ✅ | 7. Tab Relationship Map | Tracks openers, draws them, switches to a tab on click |
-| ⬜ | 8. Split View | |
-| 🟡 | 9. Browsing Insights | Real counts and daily chart. No date-range filter. Time-on-site is deliberately not tracked |
-| ⬜ | 10. Focus Mode | |
+| ✅ | 8. Split View | Two tabs side by side from the toolbar, the sidebar, a tab's menu or ⌘K; drag or arrow-key the divider, swap, close either pane. Each pane keeps its own history; Back, Forward and the address bar act on the pane in use. Verified in the running app |
+| ✅ | 9. Browsing Insights | Today / 7 days / 30 days / all, filter by site; visits by day and by hour, busiest hour, browsing sittings. All computed on this device from history. Time-on-site deliberately not tracked |
+| ✅ | 10. Focus Mode | ⌘⇧F, the sidebar or ⌘K. Hides the tab strip, sidebar and inspector (each configurable in Settings), runs 25/50/90 minutes or until ended, optionally keeps chosen sites closed; one click to end. Browsing otherwise unchanged. Verified in the running app |
 
 Also built: **Bookmarks** — star in the address bar (⌘D), Bookmarks page with search, rename and
 delete, saved across restarts. Verified in the running app.
@@ -93,8 +93,8 @@ delete, saved across restarts. Verified in the running app.
 | ✅ | Browser history | `history.json` |
 | ✅ | Bookmarks | `bookmarks.json` |
 | ✅ | Workspace configurations | In `session.json` (snapshot version 2); version-1 files migrate into one "Personal" workspace |
-| ⬜ | Tab group configurations | Needs Tab Groups |
-| 🟡 | Session snapshots | Latest session only |
+| ✅ | Tab group configurations | In `session.json` (snapshot version 3); older files migrate |
+| ✅ | Session snapshots | `snapshots.json`, up to 60; automatic ones are dropped before saved ones |
 | ✅ | Restore the previous session | |
 | ✅ | Application restarts | |
 | ✅ | Interrupted writes and corruption | Atomic writes; a damaged file is set aside, not lost |

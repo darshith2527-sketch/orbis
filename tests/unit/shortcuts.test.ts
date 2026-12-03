@@ -63,3 +63,24 @@ describe('shortcuts taken from web pages', () => {
     expect(isShortcutKey(1)).toBe(false);
   });
 });
+
+describe('Focus Mode shortcut', () => {
+  const press = (
+    key: string,
+    mods: Partial<{ meta: boolean; control: boolean; shift: boolean }>,
+  ) => ({
+    type: 'keyDown',
+    key,
+    meta: false,
+    control: false,
+    alt: false,
+    shift: false,
+    ...mods,
+  });
+  it('is Cmd+Shift+F on macOS and Ctrl+Shift+F elsewhere', () => {
+    expect(shortcutFor(press('F', { meta: true, shift: true }), true)).toBe('focus');
+    expect(shortcutFor(press('F', { control: true, shift: true }), false)).toBe('focus');
+    expect(shortcutFor(press('f', { control: true }), false)).toBeNull();
+    expect(shortcutFor(press('focus', { control: true }), false)).toBeNull();
+  });
+});

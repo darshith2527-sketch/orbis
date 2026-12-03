@@ -124,10 +124,34 @@ describe('the tab menu', () => {
       'duplicate',
       'copy-link',
       '-',
+      'group-new',
+      'group-by-site',
+      '-',
       'close',
       'close-others',
     ]);
-    expect(tabActions({ hasPage: false, tabCount: 3 })).toEqual(['close', 'close-others']);
+    expect(tabActions({ hasPage: false, tabCount: 3 })).toEqual([
+      'group-new',
+      'group-by-site',
+      '-',
+      'close',
+      'close-others',
+    ]);
+  });
+
+  it('offers Split View and the group choices that apply', () => {
+    const a = tabMenuItems({
+      hasPage: true,
+      tabCount: 3,
+      canSplit: true,
+      grouped: true,
+      otherGroups: [{ id: 'grp-2', name: '' }],
+    });
+    const labels = a.map((i) => (i === 'separator' ? '-' : i.label));
+    expect(labels).toContain('Open in Split View');
+    expect(labels).toContain('Add Tab to “Unnamed group”');
+    expect(labels).toContain('Remove from Group');
+    expect(tabActions({ hasPage: true, tabCount: 1 })).toContain('group-by-site(off)');
   });
 
   it('keeps the last tab open', () => {

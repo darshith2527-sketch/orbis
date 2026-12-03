@@ -13,12 +13,17 @@ import { systemClock } from './engine/clock';
 import { activeTab, createInitialState, currentEntry } from './engine/state';
 import { tabsIn } from './engine/tabs';
 import { popupMenu, ViewManager, WEB_PARTITION } from './browser/view-manager';
-import { tabMenuItems } from './browser/context-menu';
+import { groupMenuItems, tabMenuItems } from './browser/context-menu';
+import type { Action } from './engine/dispatcher';
+import { tabsInGroup } from './engine/groups';
 import { browserUserAgent } from './browser/user-agent';
 import { PermissionGate } from './browser/permissions';
 import { PermissionStore, isWebOrigin } from './persistence/permissions';
 import { SessionStore } from './persistence/session';
 import { HistoryStore, seedCounters } from './persistence/history';
+import { SnapshotStore } from './persistence/snapshots';
+import { AssistantService } from './assistant';
+import { isAssistantRequest, looksLikeApiKey } from '../shared/assistant';
 import { BookmarkStore, isWebUrl } from './persistence/bookmarks';
 import {
   CHANNELS,
@@ -29,8 +34,14 @@ import {
   isPromptId,
   isTitle,
   isRect,
+  isSplitLayout,
+  isSnapshotId,
+  isRestoreMode,
   isTabId,
   isWorkspaceColor,
+  isGroupChange,
+  isGroupId,
+  isTabIdList,
   isWorkspaceId,
   isWorkspaceName,
   isUrlInput,
@@ -39,9 +50,12 @@ import {
   type HistoryPayload,
   type StatePayload,
   type TabMenuChoice,
+  type GroupMenuChoice,
 } from '../shared/ipc';
+import { WORKSPACE_COLORS, type WorkspaceColor } from '../shared/types';
 import type { LogRecord } from '../shared/types';
 import { resolveOmniboxInput } from '../shared/omnibox';
+import { isBlockedUrl, isSiteList } from '../shared/focus';
 import { FOCUSING_SHORTCUTS } from '../shared/shortcuts';
 
 /**
@@ -64,9 +78,15 @@ let engine: BrowserEngine | null = null;
 let lastRecord: LogRecord | null = null;
 let session: SessionStore | null = null;
 let history: HistoryStore | null = null;
+let snapshots: SnapshotStore | null = null;
+let assistant: AssistantService | null = null;
+/** Every few minutes, the Time Machine keeps what is open, if it changed. */
+const SNAPSHOT_EVERY_MS = 10 * 60_000;
 let bookmarks: BookmarkStore | null = null;
 let permissionStore: PermissionStore | null = null;
 let gate: PermissionGate | null = null;
+/** Focus Mode: sites no page may open while a focus session runs. Empty when off. */
+let focusBlocks: string[] = [];
 
 /** Tell the interface which sites are waiting for an answer. */
 function sendPrompts(): void {
@@ -142,6 +162,8 @@ function createWindow(): void {
     // takes keyboard focus first when the shortcut types into it.
     onPageLeft: (tabId) => gate?.dropTab(tabId),
     onEntryDiscarded: (entryId) => history?.forget(entryId),
+    isBlocked: (url) => isBlockedUrl(url, focusBlocks),
+    onBlocked: (url) => chrome?.webContents.send(CHANNELS.focusBlocked, url),
     onShortcut: (key) => {
       if (!chrome) return;
       if (FOCUSING_SHORTCUTS.includes(key)) chrome.webContents.focus();
@@ -180,6 +202,7 @@ function createWindow(): void {
   });
 
   window.on('close', () => {
+    if (engine) snapshots?.take(engine.getState(), 'on-quit');
     session?.flush();
     history?.flush();
   });
@@ -199,6 +222,17 @@ function reply(ok: boolean, reason?: string): CommandReply {
   return ok
     ? { ok: true, payload: payload() }
     : { ok: false, reason: reason ?? 'REFUSED', payload: payload() };
+}
+
+/** Dispatch an action, apply its Chromium side, notify, and reply. */
+function act(action: Action): CommandReply {
+  const { record } = engine!.dispatch(action);
+  lastRecord = record;
+  for (const id of (record.detail?.closedTabIds as string[] | undefined) ?? []) {
+    views?.destroyView(id);
+  }
+  syncAndBroadcast();
+  return reply(record.outcome === 'OK', record.reason);
 }
 
 function registerIpc(): void {
@@ -277,6 +311,7 @@ function registerIpc(): void {
     // while the address bar behaves like a browser's.
     const resolved = resolveOmniboxInput(raw);
     if (!resolved) return reply(false, 'INVALID_URL');
+    if (isBlockedUrl(resolved.url, focusBlocks)) return reply(false, 'BLOCKED_BY_FOCUS');
     const before = activeTab(engine!.getState());
     const forward = before ? before.entries.slice(fromStart ? 0 : before.currentIndex + 1) : [];
     const { record } = engine!.dispatch({
@@ -384,9 +419,32 @@ function registerIpc(): void {
         otherWorkspaces: state.workspaceOrder
           .filter((id) => id !== tab.workspaceId)
           .map((id) => ({ id, name: state.workspaces[id].name })),
+        grouped: !!tab.groupId,
+        otherGroups: Object.values(state.groups)
+          .filter((g) => g.workspaceId === tab.workspaceId && g.id !== tab.groupId)
+          .map((g) => ({ id: g.id, name: g.name })),
+        canSplit:
+          !!page && tabId !== state.activeTabId && tab.workspaceId === state.activeWorkspaceId,
       }),
     );
     if (choice === 'copy-link' && page) void clipboard.writeText(page.url);
+    if (choice === 'group-new') {
+      act({ type: 'GROUP_CREATED', tabIds: [tabId] });
+      return null;
+    }
+    if (choice === 'group-remove') {
+      act({ type: 'TAB_GROUPED', tabId, groupId: null });
+      return null;
+    }
+    if (choice === 'group-by-site') {
+      act({ type: 'TABS_GROUPED_BY_SITE' });
+      return null;
+    }
+    if (choice?.startsWith('group:')) {
+      const groupId = choice.slice('group:'.length);
+      if (isGroupId(groupId)) act({ type: 'TAB_GROUPED', tabId, groupId });
+      return null;
+    }
     if (choice?.startsWith('move:')) {
       const workspaceId = choice.slice('move:'.length);
       if (isWorkspaceId(workspaceId)) {
@@ -395,7 +453,62 @@ function registerIpc(): void {
       }
       return null; // done here; nothing for the renderer to do
     }
-    return choice;
+    return choice as TabMenuChoice;
+  });
+
+  // Tab groups. Grouping never touches a tab's history or its page.
+  ipcMain.handle(CHANNELS.groupTabs, (_e, tabIds: unknown, name: unknown) => {
+    if (!isTabIdList(tabIds)) return reply(false, 'NO_SUCH_TAB');
+    if (name !== undefined && !isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
+    return act({ type: 'GROUP_CREATED', tabIds, name });
+  });
+  ipcMain.handle(CHANNELS.updateGroup, (_e, groupId: unknown, change: unknown) => {
+    if (!isGroupId(groupId)) return reply(false, 'NO_SUCH_GROUP');
+    if (!isGroupChange(change)) return reply(false, 'INVALID_NAME');
+    return act({ type: 'GROUP_UPDATED', groupId, ...change });
+  });
+  ipcMain.handle(CHANNELS.setTabGroup, (_e, tabId: unknown, groupId: unknown) => {
+    if (!isTabId(tabId)) return reply(false, 'NO_SUCH_TAB');
+    if (groupId !== null && !isGroupId(groupId)) return reply(false, 'NO_SUCH_GROUP');
+    return act({ type: 'TAB_GROUPED', tabId, groupId });
+  });
+  ipcMain.handle(CHANNELS.groupBySite, () => act({ type: 'TABS_GROUPED_BY_SITE' }));
+  ipcMain.handle(CHANNELS.showGroupMenu, async (_e, groupId: unknown): Promise<GroupMenuChoice> => {
+    if (!isGroupId(groupId) || !window) return null;
+    const state = engine!.getState();
+    const g = state.groups[groupId];
+    if (!g) return null;
+    const choice = await popupMenu(
+      window,
+      groupMenuItems({
+        collapsed: g.collapsed,
+        color: g.color,
+        colors: WORKSPACE_COLORS,
+        holdsAllTabs: tabsInGroup(state, g.id).length === tabsIn(state, g.workspaceId).length,
+      }),
+    );
+    if (choice === 'toggle') act({ type: 'GROUP_UPDATED', groupId, collapsed: !g.collapsed });
+    if (choice === 'ungroup') act({ type: 'GROUP_UNGROUPED', groupId });
+    if (choice === 'close-group') act({ type: 'GROUP_CLOSED', groupId });
+    if (choice?.startsWith('color:')) {
+      const color = choice.slice('color:'.length);
+      if (isWorkspaceColor(color))
+        act({ type: 'GROUP_UPDATED', groupId, color: color as WorkspaceColor });
+    }
+    if (choice === 'new-tab') {
+      // No opener: a blank tab was not opened from another page, so Back on
+      // its first page must not close it and return somewhere.
+      const { record } = engine!.dispatch({ type: 'TAB_CREATED' });
+      lastRecord = record;
+      const id = record.detail?.tabId as string | undefined;
+      if (id) {
+        views!.ensureView(id);
+        lastRecord = engine!.dispatch({ type: 'TAB_GROUPED', tabId: id, groupId }).record;
+      }
+      syncAndBroadcast();
+      return 'new-tab';
+    }
+    return choice === 'rename' ? 'rename' : null;
   });
 
   // Workspaces. Switching only changes which tab is active; each tab's view and
@@ -451,6 +564,107 @@ function registerIpc(): void {
     return reply(true);
   });
 
+  // Research Assistant. The key goes in and never comes back out.
+  ipcMain.handle(CHANNELS.assistantStatus, () => assistant!.status());
+  ipcMain.handle(CHANNELS.assistantSetKey, (_e, key: unknown) =>
+    looksLikeApiKey(key) ? assistant!.setKey(key) : null,
+  );
+  ipcMain.handle(CHANNELS.assistantClearKey, () => assistant!.clearKey());
+  ipcMain.handle(CHANNELS.assistantCancel, (_e, id: unknown) => {
+    if (typeof id === 'string') assistant!.cancel(id);
+  });
+  ipcMain.handle(CHANNELS.assistantAsk, (_e, req: unknown) => {
+    if (!isAssistantRequest(req)) return false;
+    void assistant!.ask(req, {
+      tabs: (includeOthers) => {
+        const s = engine!.getState();
+        const ids = [
+          s.activeTabId,
+          ...(includeOthers
+            ? s.tabOrder.filter(
+                (id) => id !== s.activeTabId && s.tabs[id].workspaceId === s.activeWorkspaceId,
+              )
+            : []),
+        ];
+        return ids
+          .filter((id): id is string => id !== null && Boolean(s.tabs[id]))
+          .map((id) => {
+            const t = s.tabs[id];
+            const e = t.currentIndex >= 0 ? t.entries[t.currentIndex] : null;
+            return {
+              tabId: id,
+              title: e?.title || t.title,
+              url: e?.url ?? '',
+              wc: views!.contentsOf(id),
+            };
+          });
+      },
+    });
+    return true;
+  });
+
+  // Session Time Machine.
+  ipcMain.handle(CHANNELS.listSnapshots, () => snapshots?.list() ?? []);
+  ipcMain.handle(CHANNELS.takeSnapshot, () => {
+    snapshots?.take(engine!.getState(), 'manual');
+    return snapshots?.list() ?? [];
+  });
+  ipcMain.handle(CHANNELS.deleteSnapshot, (_e, id: unknown) => {
+    if (isSnapshotId(id)) snapshots?.remove(id);
+    return snapshots?.list() ?? [];
+  });
+  ipcMain.handle(CHANNELS.restoreSnapshot, (_e, id: unknown, mode: unknown) => {
+    if (!isSnapshotId(id) || !isRestoreMode(mode)) return reply(false, 'INVALID_SNAPSHOT');
+    const snapshot = snapshots?.state(id);
+    if (!snapshot) return reply(false, 'INVALID_SNAPSHOT');
+    // Replacing closes everything open, so what is open is kept first.
+    if (mode === 'replace') snapshots?.take(engine!.getState(), 'before-restore');
+    const { record } = engine!.dispatch({ type: 'SESSION_RESTORED', snapshot, mode });
+    lastRecord = record;
+    for (const tabId of (record.detail?.closedTabIds as string[] | undefined) ?? []) {
+      views!.destroyView(tabId);
+    }
+    // Restored tabs get their page view when first shown (showActive), so a
+    // snapshot of many tabs doesn't start many renderer processes at once.
+    syncAndBroadcast();
+    return reply(record.outcome === 'OK', record.reason);
+  });
+
+  // Focus Mode's blocked sites, set when a session starts and cleared when it ends.
+  ipcMain.handle(CHANNELS.setFocusBlocks, (_e, sites: unknown) => {
+    if (sites !== null && !isSiteList(sites)) return reply(false, 'INVALID_SITES');
+    focusBlocks = sites ?? [];
+    return reply(true);
+  });
+
+  // Split View: the renderer lays out the two panes and reports where each is.
+  ipcMain.handle(CHANNELS.setSplitView, (_e, layout: unknown) => {
+    if (layout !== null && !isSplitLayout(layout)) return reply(false, 'INVALID_BOUNDS');
+    views!.setSplit(layout);
+    return reply(true);
+  });
+  // Which tab to show beside the active one: a native menu, so it can open
+  // over the page.
+  ipcMain.handle(CHANNELS.showSplitMenu, async (): Promise<string | null> => {
+    if (!window) return null;
+    const state = engine!.getState();
+    const candidates = tabsIn(state, state.activeWorkspaceId).filter((id) => {
+      const t = state.tabs[id];
+      return id !== state.activeTabId && t.currentIndex >= 0;
+    });
+    const chosen = await popupMenu(
+      window,
+      candidates.length
+        ? candidates.map((id) => ({
+            action: id,
+            label: state.tabs[id].title.slice(0, 60) || 'Untitled',
+            enabled: true,
+          }))
+        : [{ action: 'none', label: 'Open a page in another tab first', enabled: false }],
+    );
+    return chosen && isTabId(chosen) ? chosen : null;
+  });
+
   // The renderer measures the hole it left for the webpage and reports it.
   ipcMain.handle(CHANNELS.setViewBounds, (_e, rect: unknown) => {
     if (!isRect(rect)) return reply(false, 'INVALID_BOUNDS');
@@ -477,6 +691,14 @@ app.whenReady().then(() => {
   session = new SessionStore(join(app.getPath('userData'), 'session.json'));
   history = new HistoryStore(join(app.getPath('userData'), 'history.json'));
   history.load();
+  assistant = new AssistantService(join(app.getPath('userData'), 'assistant-key.bin'), (e) =>
+    chrome?.webContents.send(CHANNELS.assistantEvent, e),
+  );
+  snapshots = new SnapshotStore(join(app.getPath('userData'), 'snapshots.json'));
+  snapshots.load();
+  setInterval(() => {
+    if (engine) snapshots?.take(engine.getState(), 'auto');
+  }, SNAPSHOT_EVERY_MS).unref();
   bookmarks = new BookmarkStore(join(app.getPath('userData'), 'bookmarks.json'));
   bookmarks.load();
   permissionStore = new PermissionStore(join(app.getPath('userData'), 'permissions.json'));

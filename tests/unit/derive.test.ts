@@ -12,7 +12,13 @@ import {
   groupByDay,
   navigationTypeCounts,
 } from '../../src/renderer/lib/derive';
-import { navigationLabel } from '../../src/renderer/lib/derive';
+import {
+  navigationLabel,
+  filterVisits,
+  hourlyVisits,
+  sittings,
+  rangeDays,
+} from '../../src/renderer/lib/derive';
 import { buildVisitGraph } from '../../src/renderer/lib/visitGraph';
 
 const engine = () => new BrowserEngine(fakeClock());
@@ -220,5 +226,53 @@ describe('navigation labels', () => {
       'restore',
     ];
     for (const t of types) expect(navigationLabel(t)).not.toBe(t);
+  });
+});
+
+describe('insights ranges and sittings', () => {
+  const at = (y: number, mo: number, d: number, h: number, mi = 0) =>
+    new Date(y, mo, d, h, mi).getTime();
+  const visit = (url: string, visitedAt: number) =>
+    ({
+      id: `e${visitedAt}`,
+      tabId: 't',
+      url,
+      title: '',
+      visitedAt,
+      navigationType: 'typed',
+    }) as never;
+  const now = at(2026, 5, 10, 15);
+  const v = [
+    visit('https://a.com/1', at(2026, 5, 10, 9)),
+    visit('https://www.a.com/2', at(2026, 5, 10, 9, 20)),
+    visit('https://b.com', at(2026, 5, 10, 14)),
+    visit('https://a.com/3', at(2026, 5, 5, 9)),
+    visit('https://b.com', at(2026, 4, 1, 22)),
+  ];
+
+  it('filters by range and site', () => {
+    expect(filterVisits(v, 'today', null, now)).toHaveLength(3);
+    expect(filterVisits(v, '7d', null, now)).toHaveLength(4);
+    expect(filterVisits(v, 'all', null, now)).toHaveLength(5);
+    expect(filterVisits(v, '7d', 'a.com', now)).toHaveLength(3);
+  });
+
+  it('counts visits by hour', () => {
+    const h = hourlyVisits(v);
+    expect(h[9]).toBe(3);
+    expect(h[22]).toBe(1);
+    expect(h.reduce((a, b) => a + b)).toBe(5);
+  });
+
+  it('splits sittings at gaps over half an hour, newest first', () => {
+    const s = sittings(v.slice(0, 3));
+    expect(s.map((x) => x.pages)).toEqual([1, 2]);
+    expect(s[1].end - s[1].start).toBe(20 * 60_000);
+  });
+
+  it('sizes the daily chart to the range', () => {
+    expect(rangeDays('30d', v, now)).toBe(30);
+    expect(rangeDays('all', v, now)).toBe(41);
+    expect(rangeDays('all', [], now)).toBe(7);
   });
 });
