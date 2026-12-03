@@ -5,8 +5,8 @@ import {
   Clock,
   GitBranch,
   History,
+  House,
   Layers,
-  PanelLeft,
   Settings,
   Share2,
   Sparkles,
@@ -16,17 +16,17 @@ import {
 import type { ReactNode } from 'react';
 import type { BrowserState } from '../../shared/types';
 import type { Destination } from '../lib/destinations';
+import { OrbisLogo } from './Brand';
 import { IconButton } from './ui';
 
 /**
  * The left rail.
  *
- * Hierarchy is deliberate and three-tiered: the workspace identity sits at the
- * top, the destinations that are wired to real engine data sit in the primary
- * group, and the destinations with no engine support sit below a divider,
- * visibly marked as planned. Nothing in the planned group is clickable, because
- * a control that looks live and does nothing is worse than an honest one that
- * says it is not ready.
+ * Brand at the top, the destinations wired to real engine data in the primary
+ * group, and the destinations with no engine support below a divider, visibly
+ * marked as coming soon. Nothing in that group is clickable, because a control
+ * that looks live and does nothing is worse than an honest one that says it is
+ * not ready. The workspace card at the bottom reports real tab counts.
  */
 
 interface Props {
@@ -43,130 +43,140 @@ interface Item {
   icon: ReactNode;
 }
 
+const ICON = 18;
+
 const LIVE: Item[] = [
-  { id: 'start', label: 'Start', icon: <PanelLeft size={15} /> },
-  { id: 'history', label: 'History', icon: <History size={15} /> },
-  { id: 'visual-history', label: 'Visual History', icon: <Share2 size={15} /> },
-  { id: 'tab-map', label: 'Tab Relationships', icon: <GitBranch size={15} /> },
-  { id: 'insights', label: 'Insights', icon: <BarChart3 size={15} /> },
-  { id: 'settings', label: 'Settings', icon: <Settings size={15} /> },
+  { id: 'start', label: 'Home', icon: <House size={ICON} /> },
+  { id: 'history', label: 'History', icon: <History size={ICON} /> },
+  { id: 'visual-history', label: 'Visual History Map', icon: <Share2 size={ICON} /> },
+  { id: 'tab-map', label: 'Tab Relationships', icon: <GitBranch size={ICON} /> },
+  { id: 'insights', label: 'Browsing Insights', icon: <BarChart3 size={ICON} /> },
+  { id: 'settings', label: 'Settings', icon: <Settings size={ICON} /> },
 ];
 
 /** Destinations with no engine support yet. Shown, disabled, labelled. */
 const PLANNED: { label: string; icon: ReactNode }[] = [
-  { label: 'Workspaces', icon: <Layers size={15} /> },
-  { label: 'Bookmarks', icon: <Bookmark size={15} /> },
-  { label: 'Time Machine', icon: <Clock size={15} /> },
-  { label: 'Split View', icon: <SquareSplitHorizontal size={15} /> },
-  { label: 'Focus Mode', icon: <Timer size={15} /> },
-  { label: 'Research Assistant', icon: <Sparkles size={15} /> },
+  { label: 'Workspaces', icon: <Layers size={ICON} /> },
+  { label: 'Bookmarks', icon: <Bookmark size={ICON} /> },
+  { label: 'Session Time Machine', icon: <Clock size={ICON} /> },
+  { label: 'Split View', icon: <SquareSplitHorizontal size={ICON} /> },
+  { label: 'Focus Mode', icon: <Timer size={ICON} /> },
+  { label: 'Research Assistant', icon: <Sparkles size={ICON} /> },
 ];
 
 export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse }: Props) {
-  const width = collapsed ? 'w-[52px]' : 'w-[216px]';
+  const tabs = state.tabOrder.length;
 
   return (
     <nav
       aria-label="ORBIS navigation"
       className={[
-        'flex shrink-0 flex-col border-r border-line-soft bg-surface',
-        width,
+        'flex shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0c14]',
+        collapsed ? 'w-[60px]' : 'w-[232px]',
         'transition-[width] duration-150 ease-out',
       ].join(' ')}
     >
-      <div className="drag-region flex h-11 shrink-0 items-center gap-2 px-3 pl-[86px]">
+      {/* Room for the macOS window buttons, and a handle to drag the window. */}
+      <div className="drag-region h-11 shrink-0" />
+
+      <div
+        className={[
+          'flex shrink-0 items-center gap-2.5 pb-5 pt-1',
+          collapsed ? 'justify-center' : 'px-5',
+        ].join(' ')}
+      >
+        <OrbisLogo size={collapsed ? 26 : 30} />
         {!collapsed && (
-          <span className="truncate text-small font-semibold tracking-[0.2em] text-text">
-            ORBIS
-          </span>
+          <span className="text-[19px] font-medium tracking-[0.16em] text-white">ORBIS</span>
         )}
       </div>
 
-      {/* Workspace identity. One workspace exists today; the switcher arrives
-          with the workspace engine, so this reads as a label, not a control. */}
-      <div className={['px-2 pb-2', collapsed ? '' : 'px-3'].join(' ')}>
-        <div
-          className={[
-            'flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5',
-            'bg-raised ring-1 ring-line-soft',
-          ].join(' ')}
-          title="Personal workspace — switching between workspaces is planned"
-        >
-          <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
-          {!collapsed && (
-            <>
-              <span className="truncate text-tiny text-text">Personal</span>
-              <span className="ml-auto text-micro tabular-nums text-text-faint">
-                {state.tabOrder.length}
-              </span>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        <ul className="space-y-0.5">
-          {LIVE.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onNavigate(item.id)}
-                aria-current={active === item.id ? 'page' : undefined}
-                title={collapsed ? item.label : undefined}
-                className={[
-                  'flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2 py-1.5 text-tiny',
-                  collapsed ? 'justify-center' : '',
-                  active === item.id
-                    ? 'bg-accent/12 text-text ring-1 ring-accent/25'
-                    : 'text-text-dim hover:bg-raised hover:text-text',
-                ].join(' ')}
-              >
-                {/* flex, not inline: with the label hidden, an inline span collapses to
-                    a short line box and the collapsed icons crowd together. */}
-                <span
-                  className={['flex shrink-0', active === item.id ? 'text-accent-soft' : ''].join(' ')}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        <ul className="space-y-1">
+          {LIVE.map((item) => {
+            const isActive = active === item.id;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={collapsed ? item.label : undefined}
+                  className={[
+                    'flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13.5px] transition-colors',
+                    collapsed ? 'justify-center px-0' : '',
+                    isActive
+                      ? 'bg-[linear-gradient(90deg,#7c3aed,rgb(109_40_217/0.8))] font-medium text-white shadow-[0_4px_18px_-6px] shadow-[#7c3aed]/70'
+                      : 'text-white/75 hover:bg-white/[0.05] hover:text-white',
+                  ].join(' ')}
                 >
-                  {item.icon}
-                </span>
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            </li>
-          ))}
+                  {/* flex, not inline: an inline wrapper collapses to a short line
+                      box once the label is hidden, squashing the icons together. */}
+                  <span className="flex shrink-0">{item.icon}</span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </button>
+              </li>
+            );
+          })}
         </ul>
 
-        <div className="my-3 border-t border-line-soft" />
+        <div className="my-4 border-t border-white/[0.06]" />
 
         {!collapsed && (
-          <p className="px-2 pb-1.5 text-micro font-medium uppercase tracking-[0.1em] text-text-faint">
-            Planned
+          <p className="px-3 pb-2 text-micro font-medium uppercase tracking-[0.12em] text-white/35">
+            Coming soon
           </p>
         )}
-        <ul className="space-y-0.5">
+        <ul className="space-y-1">
           {PLANNED.map((item) => (
             <li key={item.label}>
               <div
                 aria-disabled="true"
                 title={`${item.label} — not implemented yet`}
                 className={[
-                  'flex w-full cursor-not-allowed items-center gap-2.5 rounded-[var(--radius-control)] px-2 py-1.5 text-tiny',
-                  'text-text-faint/55',
-                  collapsed ? 'justify-center' : '',
+                  'flex h-9 w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 text-[13px] text-white/30',
+                  collapsed ? 'justify-center px-0' : '',
                 ].join(' ')}
               >
-                {item.icon}
-                {!collapsed && (
-                  <>
-                    <span className="truncate">{item.label}</span>
-                    <span className="ml-auto h-1 w-1 rounded-full bg-text-faint/40" aria-hidden />
-                  </>
-                )}
+                <span className="flex shrink-0">{item.icon}</span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </div>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="shrink-0 border-t border-line-soft p-2">
+      <div className="shrink-0 space-y-2 p-3">
+        {collapsed ? (
+          <div
+            className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-white/[0.04] ring-1 ring-white/[0.07]"
+            title={`Personal workspace · ${tabs} ${tabs === 1 ? 'tab' : 'tabs'}`}
+          >
+            <span className="h-2 w-2 rounded-full bg-accent" />
+          </div>
+        ) : (
+          <div
+            className="relative overflow-hidden rounded-2xl bg-white/[0.04] px-4 pb-6 pt-3.5 ring-1 ring-white/[0.07]"
+            title="One workspace today; switching between workspaces is coming soon"
+          >
+            <div className="flex items-center gap-2 text-[13px] font-medium text-white">
+              <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_8px] shadow-accent/80" />
+              Personal Workspace
+            </div>
+            <div className="mt-1 pl-4 text-tiny text-white/50">
+              {tabs} {tabs === 1 ? 'tab' : 'tabs'} · Active
+            </div>
+            <svg
+              className="absolute inset-x-0 bottom-0 h-7 w-full"
+              viewBox="0 0 200 28"
+              preserveAspectRatio="none"
+              aria-hidden
+            >
+              <path d="M0 22 C40 8 70 26 110 14 C145 4 170 18 200 10 L200 28 L0 28Z" fill="#7c3aed" opacity="0.35" />
+              <path d="M0 26 C50 16 90 28 130 20 C160 14 185 22 200 18 L200 28 L0 28Z" fill="#a78bfa" opacity="0.25" />
+            </svg>
+          </div>
+        )}
         <IconButton
           label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           size="sm"

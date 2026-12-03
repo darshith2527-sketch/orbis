@@ -309,3 +309,55 @@ export function buildInsights(
     lastVisitAt: times.length ? Math.max(...times) : null,
   };
 }
+
+/* ------------------------------------------------------------------ *
+ * Start page activity
+ * ------------------------------------------------------------------ */
+
+export interface DayCount {
+  /** Local midnight of the day. */
+  day: number;
+  count: number;
+}
+
+/** Visits per local calendar day for the last `days` days, oldest first, today last. */
+export function dailyVisits(entries: HistoryEntry[], days = 7, now = Date.now()): DayCount[] {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const out: DayCount[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    out.push({ day: d.getTime(), count: 0 });
+  }
+  const first = out[0].day;
+  for (const e of entries) {
+    if (e.visitedAt < first) continue;
+    const d = new Date(e.visitedAt);
+    d.setHours(0, 0, 0, 0);
+    const slot = out.find((s) => s.day === d.getTime());
+    if (slot) slot.count += 1;
+  }
+  return out;
+}
+
+export interface RecentSite {
+  domain: string;
+  title: string;
+  url: string;
+  visitedAt: number;
+}
+
+/** The most recently visited sites, one row per domain, newest first. */
+export function recentSites(entries: HistoryEntry[], limit = 4): RecentSite[] {
+  const seen = new Set<string>();
+  const out: RecentSite[] = [];
+  for (const e of [...entries].sort((a, b) => b.visitedAt - a.visitedAt)) {
+    const domain = domainOf(e.url);
+    if (seen.has(domain)) continue;
+    seen.add(domain);
+    out.push({ domain, title: e.title, url: e.url, visitedAt: e.visitedAt });
+    if (out.length === limit) break;
+  }
+  return out;
+}

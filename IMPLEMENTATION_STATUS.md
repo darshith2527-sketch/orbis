@@ -124,6 +124,20 @@ Verified live: 5 visits → 0, file emptied, tab paths intact, the next visit re
 
 Not yet: clearing cache and cookies, bookmarks, downloads.
 
+## Start page and sidebar redesign — 2026-12-03
+
+Rebuilt to match the ORBIS mockup: violet hero with drawn mountains (CSS/SVG, no image assets),
+logo ring, pill search, site shortcuts (five defaults plus up to five user-added, kept in
+localStorage), and three cards: Quick Access (working actions only), Browsing Activity (real
+7-day counts and sparkline from the visit archive) and Recent Sites. The mockup's "Time Spent" is
+replaced by pages visited, since ORBIS does not measure dwell time; Command Center and Bookmarks
+stay in the sidebar's "Coming soon" group rather than appearing as dead buttons. Site icons are
+drawn locally, never fetched, so no third party learns which sites are visited.
+
+Bug fixed along the way: the global `button { background: none; padding: 0 }` reset sat outside
+Tailwind's layers and overrode every `bg-*` and `p-*` utility on buttons app-wide. Moved into
+`@layer base`.
+
 ## UI redesign — implemented
 
 A design system (`DESIGN.md`) plus a redesigned shell and six internal pages. The engine was not

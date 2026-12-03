@@ -99,19 +99,24 @@ body {
   cursor: default;
 }
 
-button {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: default;
-}
+/* Element resets live in the base layer. Unlayered, they would beat every
+   Tailwind utility: a bare `button { background: none; padding: 0 }` silently
+   cancelled each button's bg-* and p-* classes. */
+@layer base {
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: default;
+  }
 
-input {
-  font: inherit;
-  color: inherit;
-  user-select: text;
+  input {
+    font: inherit;
+    color: inherit;
+    user-select: text;
+  }
 }
 
 /* One transition curve for the whole app, so motion feels like one product.

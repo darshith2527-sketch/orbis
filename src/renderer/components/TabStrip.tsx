@@ -30,8 +30,8 @@ export function TabStrip({ state, onSwitch, onClose, onNew, clearTrafficLights =
       aria-label="Open tabs"
       className={[
         'drag-region flex h-9 shrink-0 items-end gap-px overflow-x-auto bg-bg px-2 pt-1.5',
-        // The collapsed sidebar is 52px; the traffic lights need ~80px.
-        clearTrafficLights ? 'pl-[38px]' : '',
+        // The collapsed sidebar is 60px; the traffic lights need ~85px.
+        clearTrafficLights ? 'pl-[30px]' : '',
       ].join(' ')}
     >
       {state.tabOrder.map((id) => {

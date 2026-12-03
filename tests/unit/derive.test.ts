@@ -7,6 +7,8 @@ import {
   buildHistoryGraph,
   buildInsights,
   buildTabGraph,
+  dailyVisits,
+  recentSites,
   domainCounts,
   domainOf,
   groupByDay,
@@ -197,5 +199,48 @@ describe('grouping by day', () => {
     expect(groups[0].label).toBe('Today');
     expect(groups[1].label).toBe('Yesterday');
     expect(groups[2].label).not.toBe('Yesterday');
+  });
+});
+
+describe('start page activity', () => {
+  const at = (iso: string) => new Date(iso).getTime();
+  const visit = (url: string, iso: string, id = url + iso) => ({
+    id,
+    tabId: 'tab-1',
+    url,
+    title: url,
+    visitedAt: at(iso),
+    navigationType: 'link' as const,
+  });
+
+  it('dailyVisits counts the last 7 local days, today last, empty days as zero', () => {
+    const now = at('2026-12-03T15:00:00');
+    const days = dailyVisits(
+      [
+        visit('https://a.com/', '2026-12-03T09:00:00'),
+        visit('https://b.com/', '2026-12-03T10:00:00'),
+        visit('https://c.com/', '2026-12-01T10:00:00'),
+        visit('https://old.com/', '2026-11-20T10:00:00'),
+      ],
+      7,
+      now,
+    );
+    expect(days).toHaveLength(7);
+    expect(days.map((d) => d.count)).toEqual([0, 0, 0, 0, 1, 0, 2]);
+  });
+
+  it('recentSites gives one row per domain, newest first', () => {
+    const sites = recentSites(
+      [
+        visit('https://a.com/1', '2026-12-03T09:00:00'),
+        visit('https://b.com/', '2026-12-03T10:00:00'),
+        visit('https://a.com/2', '2026-12-03T11:00:00'),
+      ],
+      4,
+    );
+    expect(sites.map((s) => [s.domain, s.url])).toEqual([
+      ['a.com', 'https://a.com/2'],
+      ['b.com', 'https://b.com/'],
+    ]);
   });
 });
