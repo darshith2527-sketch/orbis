@@ -408,3 +408,32 @@ Personal, switched to Research (Start page) and back (web view of example.com); 
 via the confirm → its tab closed, one workspace left, no delete button offered on it; collapsed
 sidebar shows one dot per workspace. Every action passed all 11 invariants. Not verified live: the
 native "Move to" menu item (native menus can't be driven over the DevTools port; covered by tests).
+
+## Visual History Map — 2026-12-04
+
+Engine: every visit now records `fromEntryId`, the visit it was reached from (the page on screen
+when the navigation started; for a tab's first page, the page its opener showed). Kept in the
+history archive, so a branch discarded by Back-then-visit still has its edge. Visits recorded before
+this have no edge, except within open tabs, whose order is itself a record.
+
+Model (`src/renderer/lib/visitGraph.ts`, 11 tests): one node per page (URL without #fragment),
+grouped by site; edges only for recorded navigations, counted, kinded as link / typed / new tab /
+other. No edge is inferred from domain, timing or similarity. Deterministic radial layout: you at the
+centre, sites on an inner ring, pages fanned out beyond. Replaces the per-tab path list
+(`buildHistoryGraph` removed).
+
+Page: stats (pages, sites, navigations, days), time range (today / 7 / 30 days / all), filterable
+page list by site, the canvas, a sites slider (most visited first), edge-kind toggles. Canvas: wheel
+or pinch zoom at the cursor, drag to pan, + − 0 and arrow keys, zoom buttons with percentage, fit.
+Click selects a page or site and centres it beside a details panel (visits, first/last, came from,
+went to — each clickable); Focus hides everything not one navigation away; double-click, Enter or
+Open page loads it.
+
+Verified in the running app (macOS, built app, separate profile, driven over the DevTools port):
+real link clicks on Wikipedia including Back then a different link; the map showed 7 pages on 4
+sites with the discarded branch (Application software → Computer operator) still drawn; restart kept
+it; fit, wheel zoom at cursor, drag pan, `0` to refit and the zoom buttons each changed the transform
+as expected; selecting Application software listed Web browser as came-from and both branches as
+went-to; Focus left exactly the hub, the site and its four connected pages; Open page loaded the page
+and switched to it (for a slow page, the switch waits for the load); Today range and edge toggles
+applied. Not driven: a real trackpad pinch (handled as ctrl+wheel).

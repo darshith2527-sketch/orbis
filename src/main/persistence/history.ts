@@ -204,6 +204,7 @@ function isEntry(v: unknown): v is HistoryEntry {
     typeof v.title === 'string' &&
     typeof v.visitedAt === 'number' &&
     Number.isFinite(v.visitedAt) &&
-    NAVIGATION_TYPES.includes(v.navigationType as NavigationType)
+    NAVIGATION_TYPES.includes(v.navigationType as NavigationType) &&
+    (v.fromEntryId === undefined || typeof v.fromEntryId === 'string')
   );
 }

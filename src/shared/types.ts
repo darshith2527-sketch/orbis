@@ -59,6 +59,13 @@ export interface HistoryEntry {
    * A copy is not a new visit, so history and insights skip it.
    */
   copyOf?: string;
+  /**
+   * The visit this page was reached from: the page the tab showed when the
+   * navigation started, or for a tab's first page, the page its opener showed.
+   * Absent when there was none (typed into an empty tab) and on visits recorded
+   * before this was tracked. Feeds the Visual History Map; nothing is inferred.
+   */
+  fromEntryId?: string;
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { BrowserState, HistoryEntry, Tab } from '../../shared/types';
+import type { BrowserState, HistoryEntry } from '../../shared/types';
 
 /**
  * Derivations over recorded engine state.
@@ -137,68 +137,6 @@ export function formatTime(t: number): string {
 /* ------------------------------------------------------------------ *
  * Visual History Map — navigation relationships between PAGES.
  * ------------------------------------------------------------------ */
-
-export interface HistoryNode {
-  id: string;
-  url: string;
-  title: string;
-  index: number;
-  visitedAt: number;
-  navigationType: string;
-  isCurrent: boolean;
-  /** Reachable only by going Forward from where the marker stands. */
-  isAhead: boolean;
-}
-
-export interface HistoryEdge {
-  from: string;
-  to: string;
-  /** How the second page was reached from the first. */
-  via: string;
-}
-
-export interface HistoryGraph {
-  nodes: HistoryNode[];
-  edges: HistoryEdge[];
-}
-
-/**
- * The navigation graph of one tab.
- *
- * Edges are real recorded transitions: entry *i* was followed by entry *i+1* in
- * this tab's path, and the edge is labelled with how entry *i+1* was reached.
- * No edge is inferred from page similarity, shared domain, or anything else —
- * a connection here means the user actually made that navigation.
- *
- * Note what is honestly absent: once a forward branch is discarded by a new
- * visit, it is gone from the engine, so it cannot appear here. This graph shows
- * the path as it now stands, not every path ever walked.
- */
-export function buildHistoryGraph(tab: Tab | null): HistoryGraph {
-  if (!tab || tab.entries.length === 0) return { nodes: [], edges: [] };
-
-  const nodes: HistoryNode[] = tab.entries.map((e, i) => ({
-    id: e.id,
-    url: e.url,
-    title: e.title,
-    index: i,
-    visitedAt: e.visitedAt,
-    navigationType: e.navigationType,
-    isCurrent: i === tab.currentIndex,
-    isAhead: i > tab.currentIndex,
-  }));
-
-  const edges: HistoryEdge[] = [];
-  for (let i = 0; i < tab.entries.length - 1; i += 1) {
-    edges.push({
-      from: tab.entries[i].id,
-      to: tab.entries[i + 1].id,
-      via: tab.entries[i + 1].navigationType,
-    });
-  }
-
-  return { nodes, edges };
-}
 
 /* ------------------------------------------------------------------ *
  * Tab Relationship Map — parent/child relationships between TABS.

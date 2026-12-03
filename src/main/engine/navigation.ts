@@ -43,6 +43,11 @@ export function visit(
   const t = next.tabs[tab.id];
 
   const discarded = t.entries.length - (t.currentIndex + 1);
+  // Where this page was reached from: the page on screen, or for a tab's first
+  // page, the page its opener was showing.
+  const opener = t.openerTabId ? next.tabs[t.openerTabId] : undefined;
+  const fromEntryId =
+    t.entries[t.currentIndex]?.id ?? (opener ? opener.entries[opener.currentIndex]?.id : undefined);
   t.entries = t.entries.slice(0, t.currentIndex + 1);
 
   const entry: HistoryEntry = {
@@ -52,6 +57,7 @@ export function visit(
     title: normalised.title ?? titleFromUrl(normalised.url),
     visitedAt: clock.now(),
     navigationType: params.navigationType ?? 'address-bar',
+    ...(fromEntryId ? { fromEntryId } : {}),
   };
   next.nextEntrySeq += 1;
 

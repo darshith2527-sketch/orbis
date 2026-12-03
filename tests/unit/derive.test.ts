@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BrowserEngine } from '../../src/main/engine/dispatcher';
 import { fakeClock } from '../../src/main/engine/clock';
-import { activeTab } from '../../src/main/engine/state';
 import {
   allEntries,
-  buildHistoryGraph,
   buildInsights,
   buildTabGraph,
   dailyVisits,
@@ -15,6 +13,7 @@ import {
   navigationTypeCounts,
 } from '../../src/renderer/lib/derive';
 import { navigationLabel } from '../../src/renderer/lib/derive';
+import { buildVisitGraph } from '../../src/renderer/lib/visitGraph';
 
 const engine = () => new BrowserEngine(fakeClock());
 
@@ -23,7 +22,7 @@ describe('derivations run on recorded data only', () => {
     const e = engine();
     const s = e.getState();
     expect(allEntries(s)).toEqual([]);
-    expect(buildHistoryGraph(activeTab(s))).toEqual({ nodes: [], edges: [] });
+    expect(buildVisitGraph([], s).edges).toEqual([]);
     const insights = buildInsights(s);
     expect(insights.totalPages).toBe(0);
     expect(insights.topDomains).toEqual([]);
@@ -67,44 +66,6 @@ describe('derivations run on recorded data only', () => {
   });
 });
 
-describe('Visual History Map — page navigation relationships', () => {
-  it('builds one edge per recorded transition, labelled by how it happened', () => {
-    const e = engine();
-    e.dispatch({ type: 'NAVIGATED', url: 'a.com' });
-    e.dispatch({ type: 'NAVIGATED', url: 'b.com', navigationType: 'link' });
-    e.dispatch({ type: 'NAVIGATED', url: 'c.com' });
-
-    const g = buildHistoryGraph(activeTab(e.getState()));
-    expect(g.nodes).toHaveLength(3);
-    expect(g.edges).toHaveLength(2);
-    expect(g.edges[0].via).toBe('link');
-    expect(g.edges[1].via).toBe('address-bar');
-  });
-
-  it('marks the current node and the ones only reachable by Forward', () => {
-    const e = engine();
-    for (const u of ['a.com', 'b.com', 'c.com']) e.dispatch({ type: 'NAVIGATED', url: u });
-    e.dispatch({ type: 'BACK' });
-
-    const g = buildHistoryGraph(activeTab(e.getState()));
-    expect(g.nodes.map((n) => n.isCurrent)).toEqual([false, true, false]);
-    expect(g.nodes.map((n) => n.isAhead)).toEqual([false, false, true]);
-  });
-
-  it('cannot show a branch the engine discarded', () => {
-    const e = engine();
-    for (const u of ['a.com', 'b.com', 'c.com']) e.dispatch({ type: 'NAVIGATED', url: u });
-    e.dispatch({ type: 'BACK' });
-    e.dispatch({ type: 'NAVIGATED', url: 'd.com' });
-
-    const g = buildHistoryGraph(activeTab(e.getState()));
-    // c.com was discarded, so it is absent — the graph shows the path as it
-    // stands, and never reconstructs something the engine no longer holds.
-    expect(g.nodes.map((n) => n.title)).toEqual(['a.com', 'b.com', 'd.com']);
-    expect(g.edges).toHaveLength(2);
-  });
-});
-
 describe('Tab Relationship Map — tab parent/child, a different graph', () => {
   it('treats a user-opened tab as a root with no edge', () => {
     const e = engine();
@@ -139,10 +100,11 @@ describe('Tab Relationship Map — tab parent/child, a different graph', () => {
     e.dispatch({ type: 'NAVIGATED', url: 'b.com' });
     e.dispatch({ type: 'TAB_CREATED', openerTabId: parent });
 
-    const history = buildHistoryGraph(e.getState().tabs[parent]);
-    const tabs = buildTabGraph(e.getState());
-    // Two pages and one transition in one tab; two tabs and one relationship.
-    expect(history.nodes).toHaveLength(2);
+    const s = e.getState();
+    const history = buildVisitGraph(allEntries(s), s);
+    const tabs = buildTabGraph(s);
+    // Two pages joined by a navigation; two tabs joined by an opener.
+    expect(Object.keys(history.pages)).toHaveLength(2);
     expect(history.edges).toHaveLength(1);
     expect(tabs.nodes).toHaveLength(2);
     expect(tabs.edges).toHaveLength(1);

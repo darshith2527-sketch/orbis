@@ -72,7 +72,7 @@ Last updated: 2026-12-04 (Phase 3: one design system across every screen)
 
 | | Feature | Notes |
 | --- | --- | --- |
-| 🟡 | 1. Visual History Map | Graph of the tab's path; opens a page on click. No zoom or pan yet |
+| ✅ | 1. Visual History Map | Every page visited (open tabs, closed tabs, past sessions), grouped by site, joined by the navigations actually made — the engine records where each visit came from. Zoom (wheel, pinch, buttons, keys), pan, select, focus on a page's neighbours, filter, time range, open. Verified in the running app |
 | ✅ | 2. Workspaces | Named, coloured sets of tabs; create, switch, rename, recolour, delete; move a tab from its right-click menu. Each keeps its own tabs and last-used tab. Engine invariant I11; saved across restarts. Verified in the running app |
 | ⬜ | 3. Smart Tab Groups | |
 | ✅ | 4. Universal Command Center (⌘K) | Searches open tabs, bookmarks, history, ORBIS pages and actions; opens typed addresses and web searches; keyboard-first. Verified with real key presses |
@@ -222,7 +222,7 @@ See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 ## Build order from here
 
 1. Tab Groups
-2. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
+2. Session Time Machine snapshots; Insights date ranges
 3. App icon; Linux and Windows installers (CI already builds the app on all three)
 4. Update notice (unsigned macOS) and auto-update on Windows and Linux
 5. Split View, Focus Mode, AI Research Assistant
