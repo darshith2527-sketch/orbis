@@ -122,7 +122,21 @@ shown again. Open tabs keep their Back and Forward, as in other browsers, so the
 in `session.json` until those tabs are closed. Chromium's own cache and cookies are not cleared.
 Verified live: 5 visits → 0, file emptied, tab paths intact, the next visit recorded normally.
 
-Not yet: clearing cache and cookies, bookmarks, downloads.
+Not yet: clearing cache and cookies, downloads.
+
+## Bookmarks — 2026-12-03
+
+Star in the address bar (and Cmd/Ctrl+D) saves or removes the page on screen; one bookmark per
+address. The Bookmarks page in the sidebar lists them newest first, with search, rename and a
+two-step delete. Stored in `userData/bookmarks.json`, written atomically on every change; a damaged
+file is set aside. Only http(s) addresses are accepted, checked in the main process.
+
+Verified in the running app (Linux, virtual display, driven over the DevTools port): star disabled
+on the Start page, enabled on a web page, saves and fills; the page lists it; rename persists to
+disk. Back from a tab's first page returned to the Start page in the same run. 13 new unit tests,
+185 in total.
+
+The full checklist, item by item, is in `ROADMAP.md`.
 
 ## Packaged macOS build — 2026-12-03
 

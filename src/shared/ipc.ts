@@ -1,4 +1,4 @@
-import type { BrowserState, HistoryEntry, LogRecord } from './types';
+import type { Bookmark, BrowserState, HistoryEntry, LogRecord } from './types';
 
 /**
  * The IPC contract, plus hand-written runtime validators.
@@ -16,6 +16,10 @@ export const CHANNELS = {
   getState: 'orbis:get-state',
   getHistory: 'orbis:get-history',
   clearHistory: 'orbis:clear-history',
+  getBookmarks: 'orbis:get-bookmarks',
+  addBookmark: 'orbis:add-bookmark',
+  renameBookmark: 'orbis:rename-bookmark',
+  removeBookmark: 'orbis:remove-bookmark',
   navigate: 'orbis:navigate',
   back: 'orbis:back',
   forward: 'orbis:forward',
@@ -41,6 +45,13 @@ export interface Rect {
 export interface HistoryPayload {
   visits: HistoryEntry[];
   clearedBefore: number;
+}
+
+/** Every bookmark, newest first, or why a change was refused. */
+export interface BookmarksPayload {
+  ok: boolean;
+  reason?: string;
+  bookmarks: Bookmark[];
 }
 
 export interface StatePayload {
@@ -87,4 +98,13 @@ export function isBool(v: unknown): v is boolean {
 
 export function isOptionalTabId(v: unknown): v is string | undefined {
   return v === undefined || isTabId(v);
+}
+
+export function isBookmarkId(v: unknown): v is string {
+  return typeof v === 'string' && /^bm-\d{1,9}$/.test(v);
+}
+
+/** A page title as the renderer sends it. Long ones are trimmed by the store. */
+export function isTitle(v: unknown): v is string {
+  return typeof v === 'string' && v.length <= 2048;
 }

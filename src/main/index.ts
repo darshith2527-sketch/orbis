@@ -6,13 +6,17 @@ import { activeTab, createInitialState, currentEntry } from './engine/state';
 import { ViewManager } from './browser/view-manager';
 import { SessionStore } from './persistence/session';
 import { HistoryStore, seedCounters } from './persistence/history';
+import { BookmarkStore, isWebUrl } from './persistence/bookmarks';
 import {
   CHANNELS,
   isOptionalTabId,
   isBool,
+  isBookmarkId,
+  isTitle,
   isRect,
   isTabId,
   isUrlInput,
+  type BookmarksPayload,
   type CommandReply,
   type HistoryPayload,
   type StatePayload,
@@ -40,6 +44,7 @@ let engine: BrowserEngine | null = null;
 let lastRecord: LogRecord | null = null;
 let session: SessionStore | null = null;
 let history: HistoryStore | null = null;
+let bookmarks: BookmarkStore | null = null;
 
 function payload(): StatePayload {
   return { state: engine!.getState(), lastRecord };
@@ -151,6 +156,31 @@ function registerIpc(): void {
     history?.clear();
     broadcast(); // pages that show history re-read it
     return historyPayload();
+  });
+
+  // Bookmarks. Every change replies with the whole list and is broadcast, so the
+  // star in the address bar and the Bookmarks page never disagree.
+  const bookmarksPayload = (ok = true, reason?: string): BookmarksPayload => ({
+    ok,
+    reason,
+    bookmarks: bookmarks?.list() ?? [],
+  });
+  const bookmarkChanged = (ok: boolean, reason: string): BookmarksPayload => {
+    if (ok) broadcast();
+    return bookmarksPayload(ok, ok ? undefined : reason);
+  };
+  ipcMain.handle(CHANNELS.getBookmarks, () => bookmarksPayload());
+  ipcMain.handle(CHANNELS.addBookmark, (_e, url: unknown, title: unknown) => {
+    if (!isWebUrl(url) || !isTitle(title)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
+    return bookmarkChanged(!!bookmarks?.add(url, title), 'BOOKMARKS_FULL');
+  });
+  ipcMain.handle(CHANNELS.renameBookmark, (_e, id: unknown, title: unknown) => {
+    if (!isBookmarkId(id) || !isTitle(title)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
+    return bookmarkChanged(!!bookmarks?.rename(id, title), 'NO_SUCH_BOOKMARK');
+  });
+  ipcMain.handle(CHANNELS.removeBookmark, (_e, id: unknown) => {
+    if (!isBookmarkId(id)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
+    return bookmarkChanged(!!bookmarks?.remove(id), 'NO_SUCH_BOOKMARK');
   });
 
   ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown) => {
@@ -265,6 +295,8 @@ app.whenReady().then(() => {
   session = new SessionStore(join(app.getPath('userData'), 'session.json'));
   history = new HistoryStore(join(app.getPath('userData'), 'history.json'));
   history.load();
+  bookmarks = new BookmarkStore(join(app.getPath('userData'), 'bookmarks.json'));
+  bookmarks.load();
   registerIpc();
   createWindow();
 

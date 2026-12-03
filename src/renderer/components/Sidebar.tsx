@@ -48,6 +48,7 @@ const ICON = 18;
 const LIVE: Item[] = [
   { id: 'start', label: 'Home', icon: <House size={ICON} /> },
   { id: 'history', label: 'History', icon: <History size={ICON} /> },
+  { id: 'bookmarks', label: 'Bookmarks', icon: <Bookmark size={ICON} /> },
   { id: 'visual-history', label: 'Visual History Map', icon: <Share2 size={ICON} /> },
   { id: 'tab-map', label: 'Tab Relationships', icon: <GitBranch size={ICON} /> },
   { id: 'insights', label: 'Browsing Insights', icon: <BarChart3 size={ICON} /> },
@@ -57,7 +58,6 @@ const LIVE: Item[] = [
 /** Destinations with no engine support yet. Shown, disabled, labelled. */
 const PLANNED: { label: string; icon: ReactNode }[] = [
   { label: 'Workspaces', icon: <Layers size={ICON} /> },
-  { label: 'Bookmarks', icon: <Bookmark size={ICON} /> },
   { label: 'Session Time Machine', icon: <Clock size={ICON} /> },
   { label: 'Split View', icon: <SquareSplitHorizontal size={ICON} /> },
   { label: 'Focus Mode', icon: <Timer size={ICON} /> },

@@ -20,6 +20,14 @@ export type NavigationType =
   | 'same-document'  // hash change or history.pushState within one document
   | 'restore';       // rehydrated from a session snapshot
 
+/** A page the user saved. One per address. */
+export interface Bookmark {
+  id: string;
+  url: string;
+  title: string;
+  createdAt: number;
+}
+
 /** One visited page in one tab's path. */
 export interface HistoryEntry {
   id: string;

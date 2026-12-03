@@ -8,6 +8,7 @@ export type Destination =
   | 'web'
   | 'start'
   | 'history'
+  | 'bookmarks'
   | 'visual-history'
   | 'tab-map'
   | 'insights'
@@ -16,6 +17,7 @@ export type Destination =
 export const DESTINATION_TITLES: Record<Exclude<Destination, 'web'>, string> = {
   start: 'Start',
   history: 'History',
+  bookmarks: 'Bookmarks',
   'visual-history': 'Visual History Map',
   'tab-map': 'Tab Relationship Map',
   insights: 'Browsing Insights',

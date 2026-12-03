@@ -1,13 +1,20 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { CHANNELS, type CommandReply, type HistoryPayload, type Rect, type StatePayload } from '../shared/ipc';
+import {
+  CHANNELS,
+  type BookmarksPayload,
+  type CommandReply,
+  type HistoryPayload,
+  type Rect,
+  type StatePayload,
+} from '../shared/ipc';
 
 /**
  * The preload bridge.
  *
  * This is the entire surface the renderer can reach. It exposes named functions
  * over a fixed channel list, never `ipcRenderer` itself and never anything from
- * node. A renderer holding this object can ask the engine to do the nine things
- * below and nothing else — it cannot read files, spawn processes, or invoke an
+ * node. A renderer holding this object can ask for the things below and nothing
+ * else — it cannot read files, spawn processes, or invoke an
  * arbitrary channel.
  */
 
@@ -17,6 +24,15 @@ const api = {
   getHistory: (): Promise<HistoryPayload> => ipcRenderer.invoke(CHANNELS.getHistory),
   /** Forget every visit so far. Open tabs keep their Back and Forward. */
   clearHistory: (): Promise<HistoryPayload> => ipcRenderer.invoke(CHANNELS.clearHistory),
+  /** Every bookmark, newest first. */
+  getBookmarks: (): Promise<BookmarksPayload> => ipcRenderer.invoke(CHANNELS.getBookmarks),
+  /** Save a page. Saving one already bookmarked changes nothing. */
+  addBookmark: (url: string, title: string): Promise<BookmarksPayload> =>
+    ipcRenderer.invoke(CHANNELS.addBookmark, url, title),
+  renameBookmark: (id: string, title: string): Promise<BookmarksPayload> =>
+    ipcRenderer.invoke(CHANNELS.renameBookmark, id, title),
+  removeBookmark: (id: string): Promise<BookmarksPayload> =>
+    ipcRenderer.invoke(CHANNELS.removeBookmark, id),
   navigate: (url: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.navigate, url),
   back: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.back),
   forward: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.forward),

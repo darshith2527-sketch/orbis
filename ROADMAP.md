@@ -1,0 +1,235 @@
+# ORBIS — release roadmap
+
+Every item from the development-to-release checklist, with where it actually stands. An item is
+ticked only when it is built **and** checked (by a test, or by running the app). This file is
+updated with each commit that changes a status.
+
+✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
+👤 needs you: a decision, an account, money, or a device only you have
+
+Last updated: 2026-12-03 (bookmarks)
+
+---
+
+## Phase 1 — Product foundation and architecture
+
+| | Item | Notes |
+| --- | --- | --- |
+| ✅ | Identity, name, tagline, design direction | ORBIS, "The web, connected.", `DESIGN.md` |
+| 🟡 | Target users and the problems ORBIS solves | Partly in `ORBIS_PROJECT_CONTEXT.md`; 👤 needs your call on who it is for |
+| ✅ | The ten signature features | Listed in Phase 4 |
+| 👤 | Minimum viable release | Proposal below; needs your decision |
+| 👤 | Features essential for the first public version | Proposal below |
+| 🟡 | Browser engine choice and its implications | Chromium through Electron. Licensing (MIT + Chromium's BSD), and the duty to ship each Electron security release, are not yet written up |
+| ✅ | Desktop application architecture | `ARCHITECTURE.md` |
+| ✅ | Frontend, backend, storage and communication architecture | `ARCHITECTURE.md`, `DATABASE.md`, `src/shared/ipc.ts` |
+| ✅ | Tab and navigation-history data models | `src/shared/types.ts` |
+| ✅ | How browser data is stored locally | JSON files in the user-data folder, atomic writes |
+| ✅ | Modular project structure | engine / browser / persistence / renderer |
+| ✅ | Git, branches, commits, documentation | |
+| 🟡 | Development, testing and production environments | Dev, tests and production build exist; no CI yet |
+
+## Phase 2 — Core browser engine
+
+| | Item | Notes |
+| --- | --- | --- |
+| ✅ | Launch the browser | Dev and packaged macOS build |
+| ✅ | Open real websites | |
+| ✅ | Address bar and URL navigation | |
+| ✅ | Search queries from the address bar | `src/shared/omnibox.ts` |
+| ✅ | Back, Forward | Back from a tab's first page returns to the Start page |
+| ✅ | Reload, Stop | |
+| ✅ | New tabs, closing, switching | |
+| ⬜ | Tab duplication | |
+| ✅ | Independent history per tab | Invariant I9 |
+| ✅ | Many simultaneous tabs | Behaviour tested; performance with many tabs not yet measured (Phase 6) |
+| ✅ | Forward history cut on a new navigation | Invariant I7 |
+| ✅ | Redirects and failed navigations | Error panel with Retry |
+| ✅ | Invalid URLs | |
+| 🟡 | Browser crashes and unexpected closures | Session survives quit and relaunch; a crashed page process is not yet detected or offered a reload |
+| ✅ | Action logging | Every action, contiguous sequence numbers |
+| ✅ | History consistency validation | 10 invariants checked after every action |
+| ✅ | Edge-case tests | 185 tests |
+
+## Phase 3 — Professional browser interface
+
+| | Item | Notes |
+| --- | --- | --- |
+| 🟡 | Design system | Tokens and UI primitives exist; dark only |
+| 🟡 | Typography, spacing, colours, icons | Consistent in the redesigned views; older pages not fully restyled |
+| ✅ | Toolbar, address bar, tab strip, sidebar, start page | |
+| ✅ | Loading, error and empty states | |
+| ⬜ | Menus and context menus | No right-click menu on pages or tabs yet |
+| 🟡 | Dialogs and confirmation prompts | Inline two-step confirms (clear history, delete bookmark) |
+| ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘[ ⌘] ⌘D — only while ORBIS's own UI has focus, not inside a web page |
+| ✅ | Hover, focus and active states | |
+| 🟡 | Animations | Minimal |
+| 🟡 | Different window sizes | Minimum 900×600; not walked through by hand |
+| 👤 | Light and dark modes | Dark only. Decide whether light mode is in the first release |
+| 🟡 | Visual consistency across screens | |
+
+## Phase 4 — Signature features
+
+| | Feature | Notes |
+| --- | --- | --- |
+| 🟡 | 1. Visual History Map | Graph of the tab's path; opens a page on click. No zoom or pan yet |
+| ⬜ | 2. Workspaces | |
+| ⬜ | 3. Smart Tab Groups | |
+| ⬜ | 4. Universal Command Center (⌘K) | Next: can now search tabs, history and bookmarks |
+| 🟡 | 5. Session Time Machine | Restores the last session only; no browsable snapshots |
+| ⬜ 👤 | 6. AI Research Assistant | Needs your choice of AI provider, and who pays for usage |
+| ✅ | 7. Tab Relationship Map | Tracks openers, draws them, switches to a tab on click |
+| ⬜ | 8. Split View | |
+| 🟡 | 9. Browsing Insights | Real counts and daily chart. No date-range filter. Time-on-site is deliberately not tracked |
+| ⬜ | 10. Focus Mode | |
+
+Also built: **Bookmarks** — star in the address bar (⌘D), Bookmarks page with search, rename and
+delete, saved across restarts. Verified in the running app.
+
+## Phase 5 — Data persistence and recovery
+
+| | Item | Notes |
+| --- | --- | --- |
+| ✅ | Browser history | `history.json` |
+| ✅ | Bookmarks | `bookmarks.json` |
+| ⬜ | Workspace configurations | Needs Workspaces |
+| ⬜ | Tab group configurations | Needs Tab Groups |
+| 🟡 | Session snapshots | Latest session only |
+| ✅ | Restore the previous session | |
+| ✅ | Application restarts | |
+| ✅ | Interrupted writes and corruption | Atomic writes; a damaged file is set aside, not lost |
+| 🟡 | Backup and recovery | Damaged files are kept; no user-facing backup |
+| 🟡 | Clear browsing data | History yes; cache and cookies not yet |
+| ⬜ | Private browsing | No private window yet |
+| ⬜ | No data loss during updates | Needs the update system (Phase 9) |
+
+## Phase 6 — Quality assurance and testing
+
+| | Item | Notes |
+| --- | --- | --- |
+| ✅ | Unit tests, navigation integration tests | `tests/unit`, `tests/integration` |
+| ✅ | Tab histories, Back/Forward edge cases | |
+| ⬜ | All ten signature features | Only the built ones are tested |
+| ✅ | Persistence, restart and session recovery | |
+| ✅ | Invalid URLs and network failures | |
+| 👤 | Websites with different layouts and technologies | Manual pass on your Mac |
+| 🟡 | Keyboard shortcuts | ⌘D checked in the running app; others not |
+| ⬜ | Large numbers of tabs, long sessions | |
+| ⬜ | Memory, CPU, startup time | |
+| ⬜ | Window resizing and display scaling | |
+| 🟡 | Fix crashes and critical bugs | Quit crash fixed (`dae85e0`) |
+| ⬜ | Full test suite before every release | Needs CI |
+
+## Phase 7 — Security and privacy
+
+| | Item | Notes |
+| --- | --- | --- |
+| 🟡 | Security architecture review | `SECURITY.md`; no outside review |
+| ✅ | Web content isolated from app APIs | Separate sandboxed views, no node integration |
+| ✅ | IPC restricted and validated | Every payload checked in the main process |
+| ✅ | Sandboxing and web security | |
+| 🟡 | Protect stored user data | Plain JSON readable by the OS user, like most browsers' history |
+| ✅ | No hard-coded keys or secrets; none in GitHub | |
+| ⬜ | Secure AI provider key handling | With the AI assistant: OS keychain via `safeStorage` |
+| 🟡 | Review third-party dependencies | Three runtime dependencies (React, React DOM, lucide-react) |
+| ✅ | Scan for known vulnerabilities | `npm audit`: 0 in shipped dependencies (2026-12-03) |
+| 🟡 | Telemetry policy | ORBIS collects nothing; not yet stated anywhere a user sees |
+| ✅ | Consent for data collection | Not needed while nothing is collected |
+| ⬜ 👤 | Privacy policy, terms of use | Text needs your sign-off |
+| 🟡 | How users delete their data | Clear history; cache, cookies and "delete everything" still to come |
+| ⬜ | Process for urgent security updates | Needs the update system |
+| ⬜ | Website permission prompts | Camera, microphone, location and notifications are not yet asked for per site |
+
+## Phase 8 — Installable application
+
+| | Item | Notes |
+| --- | --- | --- |
+| ✅ | Production build configuration, bundled resources | electron-vite + electron-builder |
+| 🟡 | Separate development and production settings | Basic split on `app.isPackaged` |
+| ✅ | No development dependencies in the shipped app | |
+| ✅ | Name, identifier, version | `app.orbis.browser`, 0.1.0 |
+| ⬜ | Application icon | Uses Electron's default icon |
+| 🟡 | Application metadata | |
+| ✅ | Works without Node.js or dev tools | Packaged build verified |
+| ✅ | Storage set up on a clean install | Verified on the packaged build |
+| 🟡 | Platform installers | macOS Apple Silicon `.dmg` only |
+| 👤 | Install and launch on a clean device | |
+| ⬜ | Uninstall, upgrade from an older release | |
+
+### Platforms
+
+| | Item | Notes |
+| --- | --- | --- |
+| 🟡 | macOS `.dmg` | Apple Silicon only; Intel not built |
+| 👤 | macOS signing and notarisation | Needs an Apple Developer account (paid yearly). Without it, users must right-click → Open |
+| ⬜ | Windows `.exe` installer | Can be built on GitHub Actions |
+| 👤 | Windows signing | Needs a code-signing certificate |
+| ⬜ | Linux `.AppImage` / `.deb` | Can be built and smoke-tested here |
+
+## Phase 9 — Automatic updates
+
+| | Item | Notes |
+| --- | --- | --- |
+| ⬜ | Versioning, release channels, update checks, download, verify, install, failure handling, release notes, version shown in Settings | Plan: `electron-updater` with GitHub Releases. On macOS this requires signing |
+
+## Phase 10 — Website and download page
+
+| | Item | Notes |
+| --- | --- | --- |
+| 👤 | Domain | |
+| ⬜ | Landing page, features, real screenshots, download section, OS detection, version/date/size, requirements, install and troubleshooting help, privacy and terms, contact and bug links, responsive layout, verified links | |
+
+## Phase 11 — Public release
+
+| | Item | Notes |
+| --- | --- | --- |
+| 👤 | Make the GitHub repository public | Your decision |
+| 🟡 | Clean repository, no secrets | None committed |
+| 🟡 | README | Developer-oriented; needs a user section |
+| ⬜ | Install and usage docs, release tag, release builds, upload, checksums, release notes | |
+| 👤 | Test each published installer, announce | |
+| ⬜ | Collect feedback, monitor crashes | |
+
+## Phase 12 — After launch
+
+| | Item | Notes |
+| --- | --- | --- |
+| ⬜ | Bug-report and feature-request workflows (GitHub issue templates) | |
+| ⬜ | Crash reports, performance and security monitoring | Opt-in only, to keep the no-collection promise |
+| ⬜ | Regular releases, OS compatibility, Electron updates, docs, changelog, breaking-change notes, rollback plan | |
+
+---
+
+## Public launch readiness — 0/10
+
+| | Condition |
+| --- | --- |
+| 🟡 | A stranger can download ORBIS (no download page yet) |
+| 🟡 | A stranger can install it (unsigned: macOS warns) |
+| 🟡 | A stranger can launch it (macOS Apple Silicon only) |
+| 🟡 | A stranger can browse |
+| 🟡 | Data persists as documented |
+| ⬜ | Signature features work, none fake |
+| 🟡 | Security reviewed |
+| ⬜ | Updates work |
+| ⬜ | Support exists |
+| ⬜ | Release verified |
+
+## Proposed MVP (👤 for your decision)
+
+Everything in Phases 2, 5 and 7, plus these signature features: Command Center, Workspaces, Tab
+Groups, Session Time Machine, Visual History Map, Tab Relationship Map, Insights. AI Research
+Assistant, Split View and Focus Mode follow in 1.1, so the first release ships no half-built
+feature. macOS first, as the checklist advises, then Windows and Linux.
+
+## Build order from here
+
+1. Command Center (⌘K): tabs, history, bookmarks, ORBIS pages and actions
+2. Clear cache and cookies; "delete all my data"; crashed-page recovery; website permission prompts
+3. Tab duplication and right-click menus for tabs and pages
+4. Workspaces, then Tab Groups
+5. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
+6. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
+7. Auto-update, once signing is decided
+8. Split View, Focus Mode, AI Research Assistant
+9. Website and release

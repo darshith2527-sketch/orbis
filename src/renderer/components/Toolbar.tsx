@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Lock, Plus, RotateCw, Search, ShieldAlert, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock, Plus, RotateCw, Search, ShieldAlert, Star, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { IconButton } from './ui';
 
@@ -25,6 +25,9 @@ interface Props {
   loadFailed: boolean;
   error: string | null;
   showingInternalPage: boolean;
+  /** Whether the page in the address bar is bookmarked; null when there is no web page to save. */
+  bookmarked: boolean | null;
+  onToggleBookmark: () => void;
   onBack: () => void;
   onForward: () => void;
   onReload: () => void;
@@ -41,6 +44,8 @@ export function Toolbar({
   loadFailed,
   error,
   showingInternalPage,
+  bookmarked,
+  onToggleBookmark,
   onBack,
   onForward,
   onReload,
@@ -170,6 +175,18 @@ export function Toolbar({
           </div>
         </div>
 
+        <IconButton
+          label={bookmarked ? 'Remove bookmark' : 'Bookmark this page'}
+          disabledHint="Open a web page to bookmark it"
+          disabled={bookmarked === null}
+          active={!!bookmarked}
+          onClick={onToggleBookmark}
+        >
+          <Star
+            size={15}
+            className={bookmarked ? 'fill-accent text-accent' : undefined}
+          />
+        </IconButton>
         <IconButton label="New tab" onClick={onNewTab}>
           <Plus size={16} />
         </IconButton>

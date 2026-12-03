@@ -9,6 +9,8 @@ import { Inspector } from './components/Inspector';
 import { IconButton } from './components/ui';
 import { StartPage } from './pages/StartPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { BookmarksPage } from './pages/BookmarksPage';
+import { useBookmarks } from './lib/useBookmarks';
 import { VisualHistoryPage } from './pages/VisualHistoryPage';
 import { TabMapPage } from './pages/TabMapPage';
 import { InsightsPage } from './pages/InsightsPage';
@@ -36,6 +38,9 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = usePref('orbis.sidebarCollapsed', false);
   const [inspectorOpen, setInspectorOpen] = usePref('orbis.inspectorOpen', true);
   const errorTimer = useRef<number | null>(null);
+  const { bookmarks, apply: applyBookmarks } = useBookmarks(state);
+  // Cmd/Ctrl+D needs the latest toggle, which is built after the early return below.
+  const toggleBookmarkRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     void window.orbis.getState().then((p) => {
@@ -124,6 +129,9 @@ export function App() {
       } else if (key === 'r') {
         e.preventDefault();
         void run(() => window.orbis.reload());
+      } else if (key === 'd') {
+        e.preventDefault();
+        toggleBookmarkRef.current?.();
       } else if (key === '[') {
         e.preventDefault();
         goBack();
@@ -153,6 +161,22 @@ export function App() {
     canForwardFromStart(activeTab, destination);
   const current =
     activeTab && activeTab.currentIndex >= 0 ? activeTab.entries[activeTab.currentIndex] : null;
+
+  // The star saves the page on screen. On an ORBIS page, or a tab with no page
+  // yet, there is nothing to save.
+  const savable = destination === 'web' && current ? current : null;
+  const savedAs = savable ? bookmarks.find((b) => b.url === savable.url) : undefined;
+  const toggleBookmark = () => {
+    if (!savable) return;
+    const change = savedAs
+      ? window.orbis.removeBookmark(savedAs.id)
+      : window.orbis.addBookmark(savable.url, savable.title);
+    void change.then((p) => {
+      applyBookmarks(p);
+      if (!p.ok && p.reason) flash(humanise(p.reason));
+    });
+  };
+  toggleBookmarkRef.current = toggleBookmark;
 
   return (
     <div className="flex h-full bg-bg">
@@ -189,6 +213,8 @@ export function App() {
               loadFailed={!!loadError}
               error={error}
               showingInternalPage={isInternal(destination)}
+              bookmarked={savable ? !!savedAs : null}
+              onToggleBookmark={toggleBookmark}
               onBack={goBack}
               onForward={goForward}
               onReload={() => void run(() => window.orbis.reload())}
@@ -230,6 +256,13 @@ export function App() {
                 )}
                 {destination === 'history' && (
                   <HistoryPage state={state} onOpen={(u) => void navigate(u)} />
+                )}
+                {destination === 'bookmarks' && (
+                  <BookmarksPage
+                    bookmarks={bookmarks}
+                    onChanged={applyBookmarks}
+                    onOpen={(u) => void navigate(u)}
+                  />
                 )}
                 {destination === 'visual-history' && (
                   <VisualHistoryPage state={state} onOpen={(u) => void navigate(u)} />
@@ -277,6 +310,10 @@ function humanise(reason: string): string {
       return "That doesn't look like a web address.";
     case 'NO_PREVIOUS_PAGE':
       return 'No previous page in this tab.';
+    case 'BOOKMARKS_FULL':
+      return 'Bookmarks are full. Delete some to save more.';
+    case 'INVALID_BOOKMARK':
+      return 'Only web pages can be bookmarked.';
     case 'NO_FORWARD_PAGE':
       return 'No page ahead in this tab.';
     case 'CANNOT_CLOSE_LAST_TAB':

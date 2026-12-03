@@ -21,13 +21,14 @@ node integration enabled is a remote code execution hole.
 
 The ORBIS chrome view runs with `contextIsolation: true` and `nodeIntegration: false`. It has
 `sandbox: false` only because its preload needs `ipcRenderer`; the surface that preload exposes is
-nine named functions.
+a fixed list of named functions (`src/preload/index.ts`).
 
 ## IPC boundary
 
 Every payload is validated in the main process before it reaches the engine (`src/shared/ipc.ts`):
 
 - tab ids must match `/^tab-\d{1,9}$/` — rejects path traversal, prototype keys and length abuse
+- bookmark ids must match `/^bm-\d{1,9}$/`; bookmarked addresses must be http(s)
 - URLs must be a non-empty string of at most 2048 characters
 - view bounds must be four finite, non-negative, bounded numbers
 
