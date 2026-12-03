@@ -1,6 +1,6 @@
 # ORBIS — implementation status
 
-Last updated: 2026-12-04 (tabs and context menus)
+Last updated: 2026-12-04 (Phase 3: professional interface)
 
 ## Verified
 
@@ -357,3 +357,24 @@ back (verified live: a, b, c, Back, Back, type a slow page, Stop → a, b, c wit
 A page replaced by a newer navigation does not bring it back: the newer one decides.
 
 267 tests.
+
+## Phase 3: professional interface — 2026-12-04
+
+Every screen was screenshotted at 1440×900 and 900×600 and audited against the Start page and
+sidebar (the mockup's look). What was wrong, and what changed:
+
+| Found | Fixed |
+| --- | --- |
+| 133 one-off colours, sizes and radii across the pages (raw hex, `text-[11px]`, `white/[0.06]`) | Replaced with tokens (`DESIGN.md`); a 10-step type scale, four radii, three shadows. Only logo artwork keeps raw colours |
+| History, Bookmarks, Insights, Settings, Tab Map and Visual History looked like an older app: small text, flat grey cards | Restyled with the shared `PageShell` and `Panel`: the mockup's raised cards, one step larger text, wider columns |
+| On Windows and Linux the app menu bar took 27 px, pushing the bottom of the sidebar off screen | Menu bar hidden (Alt shows it), as browsers do; window background set so resizing never flashes white |
+| At 900 px wide the sidebar and inspector left the page a narrow strip | Below 1180 px the sidebar becomes icons and the inspector steps aside; both can still be opened |
+| Engine codes on screen ("address-bar", "same-document") | Words: "Address bar", "Within the page", "Back or Forward" |
+| Three different ad-hoc delete confirmations | One `Confirm`: the question in place, red action naming what it does, Cancel focused, Esc cancels |
+| No motion except the loading sliver; pages and the Command Center appeared abruptly | Four short entrance animations on one curve; all off with reduced motion |
+| No way to switch tabs from the keyboard | Ctrl+Tab / Ctrl+Shift+Tab (wrapping), ⌘1–8 and ⌘9 (last), also from inside a web page; every shortcut listed in Settings |
+| Native checkboxes drawn in the platform's light style | `color-scheme: dark` and the accent colour for every native control |
+
+Verified live (Electron under Xvfb, real key presses through `xdotool`): every new shortcut from
+inside a page, Confirm's focus and Esc, the compact layout at 900×600, the Command Center's
+entrance. 272 automated tests pass (shortcut mapping and navigation labels added); type-check clean.

@@ -12,51 +12,117 @@ layout rather than appearing as decoration.
 - **Memory** — History, Insights and the two maps are first-class destinations in the rail, not
   buried in a menu.
 
+## One system, written down once
+
+Every colour, size, radius, shadow and curve is a token in `src/renderer/styles/app.css`
+(`@theme`). Components use the token names (`bg-raised`, `text-md`, `rounded-panel`,
+`shadow-glow`), never a raw hex value or pixel size. The values come from the ORBIS mockup the
+Start page and sidebar were built from. The only raw colours left are artwork: other companies'
+logo colours on the Start page shortcuts, and the hero's drawn sky and mountains.
+
 ## Surface ramp
 
-Depth comes from a layered ramp and hairlines, never from gradients or glows. Nothing uses a lighter
-surface than the thing it sits on.
+A violet-tinted near-black, layered back to front. Nothing uses a lighter surface than the thing it
+sits on.
 
-| Token | Hex | Used for |
+| Token | Value | Used for |
 | --- | --- | --- |
-| `bg` | `#08080b` | the window behind everything |
-| `surface` | `#0e0e13` | chrome: sidebar, toolbar, panels |
-| `raised` | `#15151c` | controls on the chrome: inputs, buttons |
-| `overlay` | `#1b1b24` | popovers above everything |
-| `sunken` | `#050507` | the webpage well |
+| `bg` | `#0a0911` | the window, and every ORBIS page |
+| `surface` | `#0d0c14` | chrome: sidebar, tab strip, toolbar, inspector |
+| `raised` | `#13111d` | cards and controls (usually at 85%, over the page) |
+| `overlay` | `#1a1726` | menus, popovers, the Command Center, the permission bar |
+| `sunken` | `#07060c` | the webpage well |
 
-Hairlines: `line-soft` `#1a1a24` for internal separators, `line` `#22222e` for control borders,
-`line-strong` `#32323f` for hover and emphasis.
+Lines and fills are translucent white, so they read the same on any surface:
+`line-soft` 6% (separators), `line` 9% (control rings), `line-strong` 16% (hover, emphasis),
+`fill` 4% (a row or tile at rest), `fill-strong` 8% (the same, hovered).
+
+Text: `text` `#f4f3fa`, `text-dim` `#b3b0c4`, `text-faint` `#7b7890`.
 
 ## Accent
 
-One hue — soft violet `#7c6cff` — in three weights, used sparingly enough that its appearance means
-something. It marks exactly four things: the active tab's hairline, the active sidebar destination,
-the current entry in a history list, and focus rings. It is never used for decoration.
+Violet, `accent` `#8b5cf6` with `accent-soft` `#a78bfa` and `accent-deep` `#6d28d9`. As a fill
+(`bg-accent-gradient`, with `shadow-glow`) it marks the one primary thing on screen: the active
+sidebar destination, the Start page's Go button, a primary button. As a line it marks the active
+tab, the current entry in a history list, and keyboard focus. Never decoration.
 
-Semantic colours are separate and rarer: `ok` green for security facts, `warn` amber for planned
-features, `danger` red for refusals and invariant failures.
+Semantic colours are separate and rarer: `ok` green for security facts and success, `warn` amber
+for planned features, `danger` red for destructive actions, refusals and invariant failures.
 
 ## Type
 
-A five-step scale at 10/11/12/13/15/19/28 px. The body size is 13 px and the interface leans on 11
-and 12 for chrome, because dense chrome at a readable weight looks more professional than large
-text in small boxes. Numerals are tabular wherever they are compared.
+One scale, and every size in the interface is on it:
+
+| Token | Size | Used for |
+| --- | --- | --- |
+| `micro` | 10 | the inspector's dense log, keyboard hints |
+| `tiny` | 11 | secondary lines in dense lists, section labels |
+| `small` | 12 | secondary text, captions, badges |
+| `base` | 13 | body text, rows, controls |
+| `md` | 14 | sidebar destinations, emphasised rows |
+| `lg` | 15 | card titles, the Start page search |
+| `xl` | 19 | the wordmark in the sidebar |
+| `2xl` | 24 | page titles |
+| `display` | 30 | statistics |
+| `hero` | 46 | the Start page wordmark |
+
+The engine inspector stays at `micro`/`tiny` on purpose: it is a dense instrument panel beside the
+page, not content. Numerals are tabular wherever they are compared.
 
 ## Radii, depth, motion
 
-Radii carry meaning: 6 px for controls, 10 px for panels, 14 px for page containers. Two shadows
-only — a soft panel shadow and a stronger overlay shadow. One transition curve across the whole app
-(120 ms, `cubic-bezier(0.2, 0, 0, 1)`) applied to colour changes only. One keyframe animation exists
-in the entire product: the indeterminate loading sliver in the address bar. `prefers-reduced-motion`
-disables all of it.
+Radii: `control` 8 (buttons, inputs), `row` 12 (list rows, sidebar items, tiles), `panel` 16
+(cards, dialogs), `page` 20. Shadows: `panel`, `overlay` (dialogs, menus) and `glow` (the accent
+fill).
+
+Motion has one curve (`--ease-orbis`, `cubic-bezier(0.2, 0, 0, 1)`), and every animation marks
+something arriving, so the eye knows where to look:
+
+| Class | What | Duration |
+| --- | --- | --- |
+| `orbis-page-in` | an ORBIS page opening (fade, 6 px rise) | 200 ms |
+| `orbis-pop-in` | the Command Center and inline confirmations | 160 ms |
+| `orbis-fade-in` | the dimmed backdrop behind a dialog | 140 ms |
+| `orbis-slide-in` | the permission bar arriving under the toolbar | 180 ms |
+| `orbis-loading-sliver` | the address bar while a page loads (the one loop) | 1.1 s |
+
+Colour changes on hover and focus use the same curve at 120 ms. `prefers-reduced-motion` turns
+every animation and transition off.
+
+## States
+
+Every control comes from the primitives below, so its states are defined once: hover lifts the
+fill (`fill` → `fill-strong`), pressed drops it back, keyboard focus draws a 2 px accent ring
+(`:focus-visible`, never on mouse click), disabled is 40% opacity with a tooltip saying why.
+
+## Window sizes
+
+The minimum window is 900 × 600. Below 1180 px wide, the page needs the room: the sidebar shrinks to
+icons and the engine inspector steps aside. Both can still be opened while the window stays narrow,
+and the saved preferences apply again once it is wide. Pages use a fluid side margin
+(`clamp(20px, 4vw, 40px)`), and card grids stack on narrow widths.
+
+On Windows and Linux the app menu bar is hidden (Alt shows it), as browsers do there; macOS keeps
+its menu in the system menu bar.
+
+Dark only. Light mode is planned after 1.0 (`PRODUCT.md`); the translucent lines and fills were
+chosen so a light ramp can be added by changing tokens, not components.
 
 ## Primitives
 
-`src/renderer/components/ui/index.tsx` holds `Button`, `IconButton`, `Panel`, `EmptyState`, `Badge`,
-`PlannedNotice`, `Stat` and `Meter`. Components compose these rather than styling buttons inline, so
+`src/renderer/components/ui/index.tsx` holds `Button`, `IconButton`, `Confirm`, `Panel`, `EmptyState`,
+`Badge`, `PlannedNotice`, `Stat` and `Meter`, and `PageShell` frames every ORBIS page (title,
+subtitle, toolbar, width, entrance). Components compose these rather than styling buttons inline, so
 hover, focus, disabled and tooltip behaviour is defined once. A new feature that needs a control
 adds a variant here rather than a new set of classes.
+
+**`Confirm`** is the only way ORBIS asks before destroying something (clearing history or data,
+deleting a bookmark): the question in place of the button that asked, the destructive action in red
+naming what it does, and Cancel. Cancel has focus, so Enter never deletes by accident; Esc cancels.
+It is inline rather than a window-blocking dialog.
+
+**Menus** are native (right-click on a page or a tab), so they look like the operating system's
+own and reach over the webpage. `src/main/browser/context-menu.ts` decides their items.
 
 Two of these exist specifically to keep the interface honest:
 

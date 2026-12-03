@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BrowserState, PermissionKind, SitePermissions } from '../../shared/types';
 import type { ClearDataRequest } from '../../shared/ipc';
-import { Badge, Button, Panel, PlannedNotice } from '../components/ui';
+import { Badge, Button, Panel, PlannedNotice, Confirm } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 
 /**
@@ -43,9 +43,14 @@ export function SettingsPage({
           </div>
         </Panel>
 
+        <ShortcutsPanel />
+
         <Panel title="Engine">
           <dl className="divide-y divide-line-soft">
-            <Info label="History model" value="Array of entries plus a current-index marker, per tab" />
+            <Info
+              label="History model"
+              value="Array of entries plus a current-index marker, per tab"
+            />
             <Info label="Invariants checked" value="10, after every action" />
             <Info label="Actions recorded" value={`${state.log.length} this session`} />
             <Info
@@ -65,7 +70,11 @@ export function SettingsPage({
             <Info label="Renderer sandbox" value="Enabled for website views" tone="ok" />
             <Info label="IPC payloads" value="Validated in the main process" tone="ok" />
             <Info label="Website storage" value="Separate from the ORBIS interface" tone="ok" />
-            <Info label="Camera, microphone, location, notifications" value="Asked per site" tone="ok" />
+            <Info
+              label="Camera, microphone, location, notifications"
+              value="Asked per site"
+              tone="ok"
+            />
           </dl>
         </Panel>
 
@@ -102,8 +111,8 @@ function Row({
   return (
     <div className="flex items-center gap-4 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <p className="text-tiny text-text">{label}</p>
-        <p className="mt-0.5 text-micro text-text-faint">{description}</p>
+        <p className="text-small text-text">{label}</p>
+        <p className="mt-0.5 text-tiny text-text-faint">{description}</p>
       </div>
       <button
         type="button"
@@ -130,8 +139,8 @@ function Row({
 function Info({ label, value, tone }: { label: string; value: string; tone?: 'ok' }) {
   return (
     <div className="flex items-center gap-4 px-4 py-2.5">
-      <dt className="min-w-0 flex-1 text-tiny text-text-dim">{label}</dt>
-      <dd className="shrink-0 text-tiny text-text">
+      <dt className="min-w-0 flex-1 text-small text-text-dim">{label}</dt>
+      <dd className="shrink-0 text-small text-text">
         {tone === 'ok' ? <Badge tone="ok">{value}</Badge> : value}
       </dd>
     </div>
@@ -139,18 +148,44 @@ function Info({ label, value, tone }: { label: string; value: string; tone?: 'ok
 }
 
 const CLEAR_OPTIONS: { key: keyof ClearDataRequest; label: string; description: string }[] = [
-  { key: 'history', label: 'Browsing history', description: 'Every page you have visited. Open tabs keep their Back and Forward.' },
-  { key: 'siteData', label: 'Cookies and site data', description: 'Signs you out of websites and deletes what they stored on this computer.' },
-  { key: 'cache', label: 'Cached images and files', description: 'Copies kept to load pages faster. Sites may load slower the next time.' },
-  { key: 'permissions', label: 'Site permissions', description: 'Every Allow and Block you chose. Sites will ask again.' },
+  {
+    key: 'history',
+    label: 'Browsing history',
+    description: 'Every page you have visited. Open tabs keep their Back and Forward.',
+  },
+  {
+    key: 'siteData',
+    label: 'Cookies and site data',
+    description: 'Signs you out of websites and deletes what they stored on this computer.',
+  },
+  {
+    key: 'cache',
+    label: 'Cached images and files',
+    description: 'Copies kept to load pages faster. Sites may load slower the next time.',
+  },
+  {
+    key: 'permissions',
+    label: 'Site permissions',
+    description: 'Every Allow and Block you chose. Sites will ask again.',
+  },
   { key: 'bookmarks', label: 'Bookmarks', description: 'Every saved page.' },
 ];
 
-const NOTHING: ClearDataRequest = { history: false, siteData: false, cache: false, permissions: false, bookmarks: false };
+const NOTHING: ClearDataRequest = {
+  history: false,
+  siteData: false,
+  cache: false,
+  permissions: false,
+  bookmarks: false,
+};
 
 /** Choose what to delete, confirm, delete. Nothing is preselected that can't be recovered. */
 function ClearDataPanel() {
-  const [chosen, setChosen] = useState<ClearDataRequest>({ ...NOTHING, history: true, cache: true });
+  const [chosen, setChosen] = useState<ClearDataRequest>({
+    ...NOTHING,
+    history: true,
+    cache: true,
+  });
   const [confirming, setConfirming] = useState(false);
   const [status, setStatus] = useState<'idle' | 'working' | 'done' | 'failed'>('idle');
   const any = Object.values(chosen).some(Boolean);
@@ -169,7 +204,10 @@ function ClearDataPanel() {
     <Panel title="Clear browsing data">
       <div className="divide-y divide-line-soft">
         {CLEAR_OPTIONS.map((o) => (
-          <label key={o.key} className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-raised/50">
+          <label
+            key={o.key}
+            className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-fill-strong/50"
+          >
             <input
               type="checkbox"
               checked={chosen[o.key]}
@@ -178,35 +216,36 @@ function ClearDataPanel() {
                 setConfirming(false);
                 setStatus('idle');
               }}
-              className="h-4 w-4 shrink-0 accent-[#7c3aed]"
+              className="h-4 w-4 shrink-0"
             />
             <span className="min-w-0 flex-1">
-              <span className="block text-tiny text-text">{o.label}</span>
-              <span className="block text-micro text-text-faint">{o.description}</span>
+              <span className="block text-small text-text">{o.label}</span>
+              <span className="block text-tiny text-text-faint">{o.description}</span>
             </span>
           </label>
         ))}
         <div className="flex items-center gap-2 px-4 py-3">
           {confirming ? (
-            <>
-              <span className="text-tiny text-text-dim">
-                Delete {count} {count === 1 ? 'kind' : 'kinds'} of data? This can&apos;t be undone.
-              </span>
-              <Button variant="danger" size="sm" onClick={clear}>
-                Delete
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
-                Cancel
-              </Button>
-            </>
+            <Confirm
+              question={`Delete ${count} ${count === 1 ? 'kind' : 'kinds'} of data? This can't be undone.`}
+              confirmLabel="Delete"
+              onConfirm={clear}
+              onCancel={() => setConfirming(false)}
+            />
           ) : (
-            <Button size="sm" disabled={!any || status === 'working'} onClick={() => setConfirming(true)}>
+            <Button
+              size="sm"
+              disabled={!any || status === 'working'}
+              onClick={() => setConfirming(true)}
+            >
               {status === 'working' ? 'Clearing…' : 'Clear selected data…'}
             </Button>
           )}
-          {status === 'done' && !confirming && <span className="text-tiny text-ok">Cleared.</span>}
+          {status === 'done' && !confirming && <span className="text-small text-ok">Cleared.</span>}
           {status === 'failed' && !confirming && (
-            <span className="text-tiny text-danger">Something went wrong. Nothing may have been cleared.</span>
+            <span className="text-small text-danger">
+              Something went wrong. Nothing may have been cleared.
+            </span>
           )}
         </div>
       </div>
@@ -236,7 +275,7 @@ function SitePermissionsPanel({ state }: { state: BrowserState }) {
   return (
     <Panel title="Site permissions">
       {sites === null ? null : sites.length === 0 ? (
-        <p className="px-4 py-3 text-tiny text-text-faint">
+        <p className="px-4 py-3 text-small text-text-faint">
           No site has asked yet. When a site wants your camera, microphone, location or to send
           notifications, ORBIS asks you first and remembers your answer here.
         </p>
@@ -245,7 +284,7 @@ function SitePermissionsPanel({ state }: { state: BrowserState }) {
           {sites.map((s) => (
             <li key={s.origin} className="flex items-center gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-tiny text-text">{s.origin}</span>
+                <span className="block truncate text-small text-text">{s.origin}</span>
                 <span className="mt-1 flex flex-wrap gap-1.5">
                   {(Object.entries(s.decisions) as [PermissionKind, string][]).map(([k, d]) => (
                     <Badge key={k} tone={d === 'allow' ? 'ok' : 'danger'}>
@@ -266,6 +305,44 @@ function SitePermissionsPanel({ state }: { state: BrowserState }) {
           ))}
         </ul>
       )}
+    </Panel>
+  );
+}
+
+/** The modifier key as this platform labels it. */
+const MOD = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl+';
+
+const SHORTCUTS: [string, string][] = [
+  ['New tab', `${MOD}T`],
+  ['Close tab', `${MOD}W`],
+  ['Next / previous tab', 'Ctrl+Tab / Ctrl+Shift+Tab'],
+  ['Go to tab 1–8 / last tab', `${MOD}1–8 / ${MOD}9`],
+  ['Back / Forward', `${MOD}[ / ${MOD}]`],
+  ['Reload', `${MOD}R`],
+  ['Address bar', `${MOD}L`],
+  ['Command Center', `${MOD}K`],
+  ['Bookmark this page', `${MOD}D`],
+];
+
+/** Every shortcut ORBIS handles. They also work while a web page has focus. */
+function ShortcutsPanel() {
+  return (
+    <Panel title="Keyboard shortcuts" hint="Also work while a web page has focus">
+      <dl className="grid gap-x-8 sm:grid-cols-2">
+        {SHORTCUTS.map(([label, keys]) => (
+          <div
+            key={label}
+            className="flex items-center gap-3 border-b border-line-soft px-5 py-2.5"
+          >
+            <dt className="min-w-0 flex-1 truncate text-base text-text-dim">{label}</dt>
+            <dd>
+              <kbd className="rounded-md bg-fill-strong px-1.5 py-0.5 font-sans text-small text-text">
+                {keys}
+              </kbd>
+            </dd>
+          </div>
+        ))}
+      </dl>
     </Panel>
   );
 }

@@ -132,7 +132,7 @@ export function Toolbar({
         <div className="relative mx-1 min-w-0 flex-1">
           <div
             className={[
-              'relative flex h-8 items-center gap-2 overflow-hidden rounded-[var(--radius-control)] px-2.5',
+              'relative flex h-8 items-center gap-2 overflow-hidden rounded-control px-2.5',
               'bg-raised ring-1',
               error
                 ? 'ring-danger/60'
@@ -195,10 +195,7 @@ export function Toolbar({
           active={!!bookmarked}
           onClick={onToggleBookmark}
         >
-          <Star
-            size={15}
-            className={bookmarked ? 'fill-accent text-accent' : undefined}
-          />
+          <Star size={15} className={bookmarked ? 'fill-accent text-accent' : undefined} />
         </IconButton>
         <button
           type="button"

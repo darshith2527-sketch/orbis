@@ -47,10 +47,10 @@ export function TabMapPage({
                   type="button"
                   onClick={() => onSwitch(node.id)}
                   className={[
-                    'flex w-full items-center gap-3 rounded-[var(--radius-panel)] px-3.5 py-2.5 text-left ring-1',
+                    'flex w-full items-center gap-3 rounded-panel px-3.5 py-2.5 text-left ring-1',
                     node.isActive
                       ? 'bg-accent/10 ring-accent/30'
-                      : 'bg-surface ring-line-soft hover:bg-raised',
+                      : 'bg-raised/85 ring-line-soft hover:bg-fill-strong',
                   ].join(' ')}
                 >
                   {node.depth > 0 && (
@@ -58,12 +58,12 @@ export function TabMapPage({
                       <GitBranch size={12} />
                     </span>
                   )}
-                  <span className="min-w-0 flex-1 truncate text-tiny text-text">{node.title}</span>
-                  <span className="shrink-0 text-micro text-text-faint">
+                  <span className="min-w-0 flex-1 truncate text-small text-text">{node.title}</span>
+                  <span className="shrink-0 text-tiny text-text-faint">
                     {node.entryCount} {node.entryCount === 1 ? 'page' : 'pages'}
                   </span>
                   {node.parentId && (
-                    <span className="shrink-0 text-micro text-text-faint/70">
+                    <span className="shrink-0 text-tiny text-text-faint/70">
                       from {state.tabs[node.parentId]?.title ?? node.parentId}
                     </span>
                   )}
@@ -73,7 +73,7 @@ export function TabMapPage({
           </ul>
 
           {!hasRelationships && (
-            <p className="mt-4 text-tiny leading-relaxed text-text-faint">
+            <p className="mt-4 text-small leading-relaxed text-text-faint">
               Every tab here was opened directly, so there are no relationships to draw yet. Open a
               link in a new tab from a page — ORBIS records the opener and the tree appears.
             </p>

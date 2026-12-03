@@ -19,12 +19,12 @@ export function PageShell({
   children: ReactNode;
 }) {
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-4xl px-8 py-8">
-        <header className="mb-6 flex items-end gap-4">
+    <div className="orbis-page-in h-full overflow-y-auto bg-bg">
+      <div className="mx-auto max-w-5xl px-[clamp(20px,4vw,40px)] py-9">
+        <header className="mb-7 flex flex-wrap items-end gap-4">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-text">{title}</h1>
-            {subtitle && <p className="mt-0.5 text-tiny text-text-faint">{subtitle}</p>}
+            <h1 className="text-2xl font-semibold tracking-tight text-text">{title}</h1>
+            {subtitle && <p className="mt-1 text-base text-text-dim">{subtitle}</p>}
           </div>
           {toolbar && <div className="ml-auto shrink-0">{toolbar}</div>}
         </header>

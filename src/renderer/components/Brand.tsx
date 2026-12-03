@@ -19,7 +19,16 @@ export function OrbisLogo({ size = 28 }: { size?: number }) {
           <feGaussianBlur stdDeviation="2.2" />
         </filter>
       </defs>
-      <circle cx="24" cy="24" r="17" fill="none" stroke="#8b5cf6" strokeWidth="6" opacity="0.55" filter={`url(#${id}-glow)`} />
+      <circle
+        cx="24"
+        cy="24"
+        r="17"
+        fill="none"
+        stroke="#8b5cf6"
+        strokeWidth="6"
+        opacity="0.55"
+        filter={`url(#${id}-glow)`}
+      />
       <circle cx="24" cy="24" r="17" fill="none" stroke={`url(#${id}-g)`} strokeWidth="5.5" />
     </svg>
   );
@@ -86,7 +95,7 @@ export function SiteIcon({ domain, size = 32 }: { domain: string; size?: number 
   if (d === 'discord.com' || d === 'discord.gg') {
     return (
       <span style={box} className="grid shrink-0 place-items-center rounded-[28%] bg-[#5865f2]">
-        <Gamepad2 size={glyph} className="text-white" aria-hidden />
+        <Gamepad2 size={glyph} className="text-text" aria-hidden />
       </span>
     );
   }
@@ -95,7 +104,7 @@ export function SiteIcon({ domain, size = 32 }: { domain: string; size?: number 
   return (
     <span
       style={{ ...box, background: `hsl(${hue} 45% 32%)`, fontSize: glyph * 0.8 }}
-      className="grid shrink-0 place-items-center rounded-[28%] font-semibold uppercase leading-none text-white"
+      className="grid shrink-0 place-items-center rounded-[28%] font-semibold uppercase leading-none text-text"
     >
       {d.replace(/^www\./, '').charAt(0) || '?'}
     </span>

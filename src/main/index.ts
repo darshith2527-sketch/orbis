@@ -94,8 +94,12 @@ function createWindow(): void {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#0b0b0f',
+    backgroundColor: '#0a0911',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    // Windows and Linux draw the app menu (File, Edit, View) inside the window,
+    // where it took 27 px the interface did not know about, pushing the bottom
+    // of the sidebar off screen. Browsers there show no menu bar; Alt reveals it.
+    autoHideMenuBar: true,
     show: false,
   });
 

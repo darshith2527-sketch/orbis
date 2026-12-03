@@ -362,3 +362,18 @@ export function recentSites(entries: HistoryEntry[], limit = 4): RecentSite[] {
   }
   return out;
 }
+
+/** How a page was reached, in words for people rather than the engine's codes. */
+export const NAVIGATION_LABELS: Record<string, string> = {
+  'address-bar': 'Address bar',
+  link: 'Link',
+  redirect: 'Redirect',
+  reload: 'Reload',
+  history: 'Back or Forward',
+  'same-document': 'Within the page',
+  restore: 'Restored',
+};
+
+export function navigationLabel(type: string): string {
+  return NAVIGATION_LABELS[type] ?? type;
+}

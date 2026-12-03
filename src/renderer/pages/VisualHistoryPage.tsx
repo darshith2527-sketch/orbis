@@ -1,7 +1,7 @@
 import { Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { BrowserState } from '../../shared/types';
-import { buildHistoryGraph, domainOf, formatTime } from '../lib/derive';
+import { buildHistoryGraph, domainOf, formatTime, navigationLabel } from '../lib/derive';
 import { Badge, EmptyState } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 
@@ -41,7 +41,7 @@ export function VisualHistoryPage({
           value={tab?.id ?? ''}
           onChange={(e) => setTabId(e.target.value)}
           aria-label="Choose a tab"
-          className="h-8 rounded-[var(--radius-control)] bg-raised px-2 text-tiny text-text ring-1 ring-line outline-none hover:ring-line-strong"
+          className="h-8 rounded-control bg-raised px-2 text-small text-text ring-1 ring-line outline-none hover:ring-line-strong"
         >
           {state.tabOrder.map((id) => {
             const t = state.tabs[id];
@@ -69,7 +69,7 @@ export function VisualHistoryPage({
             <Badge tone="warn">◌ ahead — reachable with Forward</Badge>
           </div>
 
-          <div className="overflow-x-auto rounded-[var(--radius-panel)] bg-surface p-4 ring-1 ring-line-soft">
+          <div className="overflow-x-auto rounded-panel bg-raised/85 p-4 ring-1 ring-line-soft">
             <svg
               viewBox={`0 0 760 ${height}`}
               width="100%"
@@ -109,7 +109,7 @@ export function VisualHistoryPage({
                       fontSize="10"
                       fill="var(--color-text-faint)"
                     >
-                      {edge.via}
+                      {navigationLabel(edge.via)}
                     </text>
                   </g>
                 );
@@ -179,7 +179,7 @@ export function VisualHistoryPage({
             </svg>
           </div>
 
-          <p className="mt-3 text-tiny leading-relaxed text-text-faint">
+          <p className="mt-3 text-small leading-relaxed text-text-faint">
             This shows the path as it stands now. When you go back and visit somewhere new, the
             pages you had gone forward into are discarded by the engine — so they cannot appear
             here, and nothing is reconstructed to fill the gap.

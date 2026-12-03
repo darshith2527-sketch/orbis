@@ -71,7 +71,7 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
     <nav
       aria-label="ORBIS navigation"
       className={[
-        'flex shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0c14]',
+        'flex shrink-0 flex-col border-r border-line-soft bg-surface',
         collapsed ? 'w-[60px]' : 'w-[232px]',
         'transition-[width] duration-150 ease-out',
       ].join(' ')}
@@ -87,7 +87,7 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
       >
         <OrbisLogo size={collapsed ? 26 : 30} />
         {!collapsed && (
-          <span className="text-[19px] font-medium tracking-[0.16em] text-white">ORBIS</span>
+          <span className="text-xl font-medium tracking-[0.16em] text-text">ORBIS</span>
         )}
       </div>
 
@@ -103,11 +103,11 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
                   aria-current={isActive ? 'page' : undefined}
                   title={collapsed ? item.label : undefined}
                   className={[
-                    'flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13.5px] transition-colors',
-                    collapsed ? 'justify-center px-0' : '',
+                    'flex h-10 items-center gap-3 rounded-row text-md transition-colors',
+                    collapsed ? 'mx-auto w-10 justify-center' : 'w-full px-3',
                     isActive
-                      ? 'bg-[linear-gradient(90deg,#7c3aed,rgb(109_40_217/0.8))] font-medium text-white shadow-[0_4px_18px_-6px] shadow-[#7c3aed]/70'
-                      : 'text-white/75 hover:bg-white/[0.05] hover:text-white',
+                      ? 'bg-accent-gradient font-medium text-text shadow-glow'
+                      : 'text-text-dim hover:bg-fill hover:text-text',
                   ].join(' ')}
                 >
                   {/* flex, not inline: an inline wrapper collapses to a short line
@@ -120,10 +120,10 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
           })}
         </ul>
 
-        <div className="my-4 border-t border-white/[0.06]" />
+        <div className="my-4 border-t border-line-soft" />
 
         {!collapsed && (
-          <p className="px-3 pb-2 text-micro font-medium uppercase tracking-[0.12em] text-white/35">
+          <p className="px-3 pb-2 text-micro font-medium uppercase tracking-[0.12em] text-text-faint">
             Coming soon
           </p>
         )}
@@ -134,8 +134,8 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
                 aria-disabled="true"
                 title={`${item.label} — not implemented yet`}
                 className={[
-                  'flex h-9 w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 text-[13px] text-white/30',
-                  collapsed ? 'justify-center px-0' : '',
+                  'flex h-9 cursor-not-allowed items-center gap-3 rounded-row text-base text-text-faint/70',
+                  collapsed ? 'mx-auto w-10 justify-center' : 'w-full px-3',
                 ].join(' ')}
               >
                 <span className="flex shrink-0">{item.icon}</span>
@@ -149,21 +149,21 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
       <div className="shrink-0 space-y-2 p-3">
         {collapsed ? (
           <div
-            className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-white/[0.04] ring-1 ring-white/[0.07]"
+            className="mx-auto grid h-9 w-9 place-items-center rounded-row bg-fill ring-1 ring-line-soft"
             title={`Personal workspace · ${tabs} ${tabs === 1 ? 'tab' : 'tabs'}`}
           >
             <span className="h-2 w-2 rounded-full bg-accent" />
           </div>
         ) : (
           <div
-            className="relative overflow-hidden rounded-2xl bg-white/[0.04] px-4 pb-6 pt-3.5 ring-1 ring-white/[0.07]"
+            className="relative overflow-hidden rounded-panel bg-fill px-4 pb-6 pt-3.5 ring-1 ring-line-soft"
             title="One workspace today; switching between workspaces is coming soon"
           >
-            <div className="flex items-center gap-2 text-[13px] font-medium text-white">
+            <div className="flex items-center gap-2 text-base font-medium text-text">
               <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_8px] shadow-accent/80" />
               Personal Workspace
             </div>
-            <div className="mt-1 pl-4 text-tiny text-white/50">
+            <div className="mt-1 pl-4 text-tiny text-text-dim">
               {tabs} {tabs === 1 ? 'tab' : 'tabs'} · Active
             </div>
             <svg
@@ -172,8 +172,16 @@ export function Sidebar({ state, active, collapsed, onNavigate, onToggleCollapse
               preserveAspectRatio="none"
               aria-hidden
             >
-              <path d="M0 22 C40 8 70 26 110 14 C145 4 170 18 200 10 L200 28 L0 28Z" fill="#7c3aed" opacity="0.35" />
-              <path d="M0 26 C50 16 90 28 130 20 C160 14 185 22 200 18 L200 28 L0 28Z" fill="#a78bfa" opacity="0.25" />
+              <path
+                d="M0 22 C40 8 70 26 110 14 C145 4 170 18 200 10 L200 28 L0 28Z"
+                fill="#7c3aed"
+                opacity="0.35"
+              />
+              <path
+                d="M0 26 C50 16 90 28 130 20 C160 14 185 22 200 18 L200 28 L0 28Z"
+                fill="#a78bfa"
+                opacity="0.25"
+              />
             </svg>
           </div>
         )}

@@ -14,17 +14,17 @@ type Size = 'sm' | 'md';
 
 const VARIANTS: Record<Variant, string> = {
   // Default chrome control: invisible until pointed at.
-  ghost: 'text-text-dim hover:bg-raised hover:text-text',
+  ghost: 'text-text-dim hover:bg-fill-strong hover:text-text active:bg-fill',
   // A control that should read as present even at rest.
-  subtle: 'bg-raised text-text hover:bg-overlay ring-1 ring-line',
+  subtle: 'bg-fill text-text ring-1 ring-line-soft hover:bg-fill-strong active:bg-fill',
   // Reserved for the single primary action in a view.
-  accent: 'bg-accent/15 text-text ring-1 ring-accent/40 hover:bg-accent/25',
-  danger: 'text-danger hover:bg-danger/10',
+  accent: 'bg-accent-gradient text-text shadow-glow hover:brightness-110 active:brightness-95',
+  danger: 'text-danger ring-1 ring-danger/30 hover:bg-danger/10 active:bg-danger/15',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-7 px-2 text-tiny gap-1.5',
-  md: 'h-8 px-3 text-small gap-2',
+  sm: 'h-7 px-2.5 text-small gap-1.5',
+  md: 'h-9 px-3.5 text-base gap-2',
 };
 
 export function Button({
@@ -36,6 +36,7 @@ export function Button({
   onClick,
   className = '',
   type = 'button',
+  autoFocus,
 }: {
   children: ReactNode;
   variant?: Variant;
@@ -45,15 +46,17 @@ export function Button({
   onClick?: () => void;
   className?: string;
   type?: 'button' | 'submit';
+  autoFocus?: boolean;
 }) {
   return (
     <button
       type={type}
+      autoFocus={autoFocus}
       title={title}
       disabled={disabled}
       onClick={onClick}
       className={[
-        'inline-flex items-center justify-center rounded-[var(--radius-control)] font-medium whitespace-nowrap',
+        'inline-flex items-center justify-center rounded-control font-medium whitespace-nowrap',
         disabled ? 'cursor-not-allowed opacity-40' : VARIANTS[variant],
         SIZES[size],
         className,
@@ -61,6 +64,50 @@ export function Button({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * The confirmation for a destructive action, in place of the button that asked
+ * for it rather than in a window-blocking dialog.
+ *
+ * Every confirmation in ORBIS is this: a plain question, the destructive
+ * button in red naming what it does, and Cancel. Cancel has focus, so Enter
+ * never deletes by accident, and Esc cancels.
+ */
+export function Confirm({
+  question,
+  confirmLabel,
+  hint,
+  onConfirm,
+  onCancel,
+}: {
+  question: string;
+  confirmLabel: string;
+  /** Shown on hover over the destructive button: what is and isn't affected. */
+  hint?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={question}
+      className="orbis-pop-in flex flex-wrap items-center gap-2"
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        onCancel();
+      }}
+    >
+      <span className="text-small text-text-dim">{question}</span>
+      <Button variant="danger" size="sm" title={hint} onClick={onConfirm}>
+        {confirmLabel}
+      </Button>
+      <Button variant="subtle" size="sm" autoFocus onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
   );
 }
 
@@ -102,7 +149,7 @@ export function IconButton({
       disabled={disabled}
       onClick={onClick}
       className={[
-        'inline-grid place-items-center rounded-[var(--radius-control)]',
+        'inline-grid place-items-center rounded-control',
         size === 'sm' ? 'h-7 w-7' : 'h-8 w-8',
         disabled
           ? 'cursor-not-allowed text-text-faint/50'
@@ -120,32 +167,27 @@ export function IconButton({
 /** A labelled container for internal pages. */
 export function Panel({
   title,
+  icon,
   hint,
   actions,
   children,
   className = '',
 }: {
   title?: string;
+  /** Shown before the title in the accent colour, as on the Start page cards. */
+  icon?: ReactNode;
   hint?: string;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <section
-      className={[
-        'rounded-[var(--radius-panel)] bg-surface ring-1 ring-line-soft',
-        className,
-      ].join(' ')}
-    >
+    <section className={['rounded-panel bg-raised/85 ring-1 ring-line-soft', className].join(' ')}>
       {(title || actions) && (
-        <header className="flex items-center gap-3 border-b border-line-soft px-4 py-2.5">
-          {title && (
-            <h2 className="text-tiny font-semibold uppercase tracking-[0.09em] text-text-dim">
-              {title}
-            </h2>
-          )}
-          {hint && <span className="text-tiny text-text-faint">{hint}</span>}
+        <header className="flex items-center gap-2.5 border-b border-line-soft px-5 py-3.5">
+          {icon && <span className="flex text-accent-soft">{icon}</span>}
+          {title && <h2 className="text-lg font-semibold text-text">{title}</h2>}
+          {hint && <span className="text-small text-text-faint">{hint}</span>}
           {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
         </header>
       )}
@@ -176,8 +218,8 @@ export function EmptyState({
     <div className="grid place-items-center px-6 py-10 text-center">
       <div className="max-w-xs">
         {icon && <div className="mb-3 grid place-items-center text-text-faint">{icon}</div>}
-        <p className="text-small text-text">{title}</p>
-        {body && <p className="mt-1 text-tiny leading-relaxed text-text-faint">{body}</p>}
+        <p className="text-md font-medium text-text">{title}</p>
+        {body && <p className="mt-1.5 text-small leading-relaxed text-text-dim">{body}</p>}
         {action && <div className="mt-4 flex justify-center">{action}</div>}
       </div>
     </div>
@@ -219,12 +261,12 @@ export function Badge({
  */
 export function PlannedNotice({ feature, needs }: { feature: string; needs: string }) {
   return (
-    <div className="rounded-[var(--radius-panel)] bg-surface px-4 py-3 ring-1 ring-line-soft">
+    <div className="rounded-panel bg-raised/85 px-5 py-4 ring-1 ring-line-soft">
       <div className="flex items-center gap-2">
         <Badge tone="warn">Planned</Badge>
         <span className="text-small text-text">{feature}</span>
       </div>
-      <p className="mt-1.5 text-tiny leading-relaxed text-text-faint">
+      <p className="mt-1.5 text-small leading-relaxed text-text-dim">
         Not implemented yet. {needs}
       </p>
     </div>
@@ -232,35 +274,39 @@ export function PlannedNotice({ feature, needs }: { feature: string; needs: stri
 }
 
 /** A row of key/value statistics, used by Insights and the inspector. */
-export function Stat({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: ReactNode;
-  sub?: string;
-}) {
+export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
-    <div className="rounded-[var(--radius-panel)] bg-surface px-4 py-3 ring-1 ring-line-soft">
-      <p className="text-tiny text-text-faint">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums text-text">{value}</p>
-      {sub && <p className="mt-0.5 text-micro text-text-faint">{sub}</p>}
+    <div className="rounded-panel bg-raised/85 px-5 py-4 ring-1 ring-line-soft">
+      <p className="text-small text-text-dim">{label}</p>
+      <p className="mt-1 text-display font-semibold leading-tight tabular-nums text-text">
+        {value}
+      </p>
+      {sub && <p className="mt-0.5 text-tiny text-text-faint">{sub}</p>}
     </div>
   );
 }
 
 /** A horizontal proportion bar. Width is always a real share of a real total. */
-export function Meter({ value, total, tone = 'accent' }: { value: number; total: number; tone?: 'accent' | 'dim' }) {
+export function Meter({
+  value,
+  total,
+  tone = 'accent',
+}: {
+  value: number;
+  total: number;
+  tone?: 'accent' | 'dim';
+}) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   return (
     <div
-      className="h-1.5 w-full overflow-hidden rounded-full bg-line-soft"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-fill-strong"
       role="img"
       aria-label={`${pct}% of ${total}`}
     >
       <div
-        className={['h-full rounded-full', tone === 'accent' ? 'bg-accent' : 'bg-line-strong'].join(' ')}
+        className={['h-full rounded-full', tone === 'accent' ? 'bg-accent' : 'bg-line-strong'].join(
+          ' ',
+        )}
         style={{ width: `${pct}%` }}
       />
     </div>

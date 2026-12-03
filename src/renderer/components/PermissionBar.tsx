@@ -32,7 +32,9 @@ export function describeRequest(kinds: readonly PermissionKind[]): string {
     return 'use your camera and microphone';
   }
   const parts = kinds.map((k) => WHAT[k]);
-  return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return parts.length <= 1
+    ? (parts[0] ?? '')
+    : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
 export function PermissionBar({
@@ -48,15 +50,17 @@ export function PermissionBar({
     <div
       role="alertdialog"
       aria-label="Website permission request"
-      className="flex shrink-0 items-center gap-3 border-b border-accent/25 bg-[#1a1530] px-4 py-2"
+      className="orbis-slide-in flex shrink-0 items-center gap-3 border-b border-accent/25 bg-overlay px-4 py-2"
     >
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent/20 text-accent-soft">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-control bg-accent/20 text-accent-soft">
         {prompt.kinds.length === 1 ? ICON[prompt.kinds[0]] : <ShieldQuestion size={15} />}
       </span>
       <p className="min-w-0 flex-1 text-small text-text">
         <span className="font-medium">{site}</span> wants to {describeRequest(prompt.kinds)}.
         {insecure && (
-          <span className="ml-1 text-tiny text-warn">This site&apos;s connection is not secure.</span>
+          <span className="ml-1 text-tiny text-warn">
+            This site&apos;s connection is not secure.
+          </span>
         )}
       </p>
       <Button variant="ghost" size="sm" onClick={() => onDecide(false)}>

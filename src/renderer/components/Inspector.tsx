@@ -84,7 +84,7 @@ export function Inspector({
                   <li
                     key={entry.id}
                     className={[
-                      'flex items-center gap-2 rounded-[var(--radius-control)] px-2 py-1.5 text-micro',
+                      'flex items-center gap-2 rounded-control px-2 py-1.5 text-micro',
                       isCurrent ? 'bg-accent/12 text-text ring-1 ring-accent/30' : '',
                       // Dimmed, not hidden: the forward branch has to be visible
                       // for its disappearance on the next visit to be legible.
@@ -112,7 +112,7 @@ export function Inspector({
           ) : (
             <ul className="space-y-0.5">
               {log.map((r) => (
-                <li key={r.seq} className="rounded-[var(--radius-control)] px-2 py-1.5">
+                <li key={r.seq} className="rounded-control px-2 py-1.5">
                   <div className="flex items-baseline gap-2 text-micro">
                     <span className="w-5 shrink-0 text-right tabular-nums text-text-faint/60">
                       {r.seq}
@@ -121,7 +121,9 @@ export function Inspector({
                     {r.outcome === 'REFUSED' && (
                       <span className="text-danger">refused · {r.reason}</span>
                     )}
-                    {r.outcome === 'ROLLED_BACK' && <span className="text-danger">rolled back</span>}
+                    {r.outcome === 'ROLLED_BACK' && (
+                      <span className="text-danger">rolled back</span>
+                    )}
                     <span
                       className={[
                         'ml-auto shrink-0',
@@ -154,7 +156,8 @@ function detailLine(r: LogRecord): string {
   }
   if (r.detail?.replaced) parts.push('replaced current entry');
   if (r.detail?.tabId) parts.push(String(r.detail.tabId));
-  if (parts.length === 0) parts.push(`${r.before.historyLength} → ${r.after.historyLength} entries`);
+  if (parts.length === 0)
+    parts.push(`${r.before.historyLength} → ${r.after.historyLength} entries`);
   return parts.join(' · ');
 }
 

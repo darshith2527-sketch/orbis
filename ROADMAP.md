@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-04 (Phase 2 verified end to end; Stop and redirect fixes)
+Last updated: 2026-12-04 (Phase 3: one design system across every screen)
 
 ---
 
@@ -49,24 +49,24 @@ Last updated: 2026-12-04 (Phase 2 verified end to end; Stop and redirect fixes)
 | ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch, and a hard kill (`kill -9`): tabs, paths and positions came back exactly; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
 | ✅ | Action logging | Every action, contiguous sequence numbers |
 | ✅ | History consistency validation | 10 invariants checked after every action |
-| ✅ | Edge-case tests | 267 automated tests, plus a 37-check live walkthrough of this whole phase (`IMPLEMENTATION_STATUS.md`) |
+| ✅ | Edge-case tests | 272 automated tests, plus a 37-check live walkthrough of this whole phase (`IMPLEMENTATION_STATUS.md`) |
 
 ## Phase 3 — Professional browser interface
 
 | | Item | Notes |
 | --- | --- | --- |
-| 🟡 | Design system | Tokens and UI primitives exist; dark only |
-| 🟡 | Typography, spacing, colours, icons | Consistent in the redesigned views; older pages not fully restyled |
+| ✅ | Design system | `DESIGN.md`: every colour, size, radius, shadow and curve is a token taken from the ORBIS mockup; shared primitives for every control, card, page and confirmation |
+| ✅ | Typography, spacing, colours, icons | One 10-step type scale, no one-off sizes or raw colours left in components (logos excepted); every page restyled to the mockup's cards; Lucide icons throughout |
 | ✅ | Toolbar, address bar, tab strip, sidebar, start page | |
 | ✅ | Loading, error and empty states | |
 | ✅ | Menus and context menus | Native right-click menus. Pages: links (open in a background tab, copy), images, selected text (copy, search the web), text fields (undo to select all), else Back/Forward/Reload. Tabs: Reload, Duplicate, Copy Link, Close, Close Other Tabs |
-| 🟡 | Dialogs and confirmation prompts | Inline two-step confirms (clear data, delete bookmark); permission bar |
-| ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘K ⌘[ ⌘] ⌘D, also while a web page has focus |
-| ✅ | Hover, focus and active states | |
-| 🟡 | Animations | Minimal |
-| 🟡 | Different window sizes | Minimum 900×600; not walked through by hand |
-| ✅ | Light and dark modes | Decided: dark only in 1.0; light mode after 1.0 (`PRODUCT.md`) |
-| 🟡 | Visual consistency across screens | |
+| ✅ | Dialogs and confirmation prompts | One `Confirm` for every destructive action (Cancel focused, Esc cancels); permission bar; Command Center dialog |
+| ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘K ⌘[ ⌘] ⌘D, ⌘1–9, Ctrl+Tab / Ctrl+Shift+Tab, all also while a web page has focus (verified with real key presses); listed in Settings |
+| ✅ | Hover, focus and active states | Defined once in the primitives: hover, pressed, keyboard focus ring, disabled with a reason |
+| ✅ | Animations | Four entrance animations and the loading sliver, one curve, 140–200 ms, each marking something arriving; off with reduced motion |
+| ✅ | Different window sizes | Checked at 1440×900 and 900×600: below 1180 px the sidebar becomes icons and the inspector steps aside; menu bar hidden on Windows/Linux, which had pushed the sidebar's bottom off screen |
+| ✅ | Light and dark modes | Dark only in 1.0, as decided; tokens are ready for a light ramp after 1.0 |
+| ✅ | Visual consistency across screens | Every screen screenshotted at two sizes; the older pages now match the Start page; engine codes like "address-bar" replaced with words |
 
 ## Phase 4 — Signature features
 

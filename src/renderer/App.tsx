@@ -10,6 +10,8 @@ import { IconButton } from './components/ui';
 import { StartPage } from './pages/StartPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { BookmarksPage } from './pages/BookmarksPage';
+import { useMediaQuery } from './lib/useMediaQuery';
+import { replayFor } from '../shared/shortcuts';
 import { useBookmarks } from './lib/useBookmarks';
 import { CommandCenter } from './components/CommandCenter';
 import { PermissionBar } from './components/PermissionBar';
@@ -34,6 +36,9 @@ import {
  * function of props. No navigation state lives in a child — if one held
  * history, the architecture would be broken.
  */
+/** Below this window width the sidebar and inspector make room for the page. */
+const COMPACT_BELOW = 1180;
+
 export function App() {
   const [state, setState] = useState<BrowserState | null>(null);
   const [lastRecord, setLastRecord] = useState<LogRecord | null>(null);
@@ -41,6 +46,18 @@ export function App() {
   const [destination, setDestination] = useState<Destination>('start');
   const [sidebarCollapsed, setSidebarCollapsed] = usePref('orbis.sidebarCollapsed', false);
   const [inspectorOpen, setInspectorOpen] = usePref('orbis.inspectorOpen', true);
+  // In a narrow window the page needs the room: the sidebar shrinks to icons
+  // and the inspector steps aside. Both can still be opened, for as long as the
+  // window stays narrow; the saved preferences apply again once it is wide.
+  const compact = useMediaQuery(`(max-width: ${COMPACT_BELOW - 1}px)`);
+  const [compactSidebarOpen, setCompactSidebarOpen] = useState(false);
+  const [compactInspectorOpen, setCompactInspectorOpen] = useState(false);
+  const sidebarCollapsedNow = compact ? !compactSidebarOpen : sidebarCollapsed;
+  const inspectorOpenNow = compact ? compactInspectorOpen : inspectorOpen;
+  const toggleSidebar = () =>
+    compact ? setCompactSidebarOpen((v) => !v) : setSidebarCollapsed((v) => !v);
+  const toggleInspector = () =>
+    compact ? setCompactInspectorOpen((v) => !v) : setInspectorOpen((v) => !v);
   const [commandOpen, setCommandOpen] = useState(false);
   const [prompts, setPrompts] = useState<PermissionPrompt[]>([]);
   const errorTimer = useRef<number | null>(null);
@@ -133,9 +150,29 @@ export function App() {
   // focuses.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const order = state?.tabOrder ?? [];
+      const openTab = (id: string | undefined) => {
+        if (!id) return;
+        void run(() => window.orbis.switchTab(id));
+        setDestination('web');
+      };
+      // Ctrl+Tab / Ctrl+Shift+Tab: the next or previous tab, wrapping round.
+      if (e.key === 'Tab' && e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        const at = order.indexOf(state?.activeTabId ?? '');
+        const step = e.shiftKey ? -1 : 1;
+        if (order.length > 1) openTab(order[(at + step + order.length) % order.length]);
+        return;
+      }
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
       const key = e.key.toLowerCase();
+      // Cmd/Ctrl+1..8: that tab; 9: the last tab.
+      if (/^[1-9]$/.test(key) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        openTab(key === '9' ? order.at(-1) : order[Number(key) - 1]);
+        return;
+      }
       if (key === 't') {
         e.preventDefault();
         void run(() => window.orbis.newTab());
@@ -162,7 +199,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [run, state?.activeTabId, goBack, goForward]);
+  }, [run, state?.activeTabId, state?.tabOrder, goBack, goForward]);
 
   // Websites waiting for an answer: read once, then kept current by pushes.
   useEffect(() => {
@@ -176,7 +213,7 @@ export function App() {
   useEffect(
     () =>
       window.orbis.onShortcut((key) => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey: true, ctrlKey: true }));
+        window.dispatchEvent(new KeyboardEvent('keydown', replayFor(key)));
       }),
     [],
   );
@@ -286,10 +323,10 @@ export function App() {
             if (state.activeTabId) void run(() => window.orbis.closeTab(state.activeTabId!));
             return;
           case 'toggle-sidebar':
-            setSidebarCollapsed((v) => !v);
+            toggleSidebar();
             return;
           case 'toggle-inspector':
-            setInspectorOpen((v) => !v);
+            toggleInspector();
             return;
         }
     }
@@ -300,15 +337,15 @@ export function App() {
       <Sidebar
         state={state}
         active={destination}
-        collapsed={sidebarCollapsed}
+        collapsed={sidebarCollapsedNow}
         onNavigate={setDestination}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onToggleCollapse={toggleSidebar}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TabStrip
           state={state}
-          clearTrafficLights={sidebarCollapsed}
+          clearTrafficLights={sidebarCollapsedNow}
           onSwitch={(id) => {
             void run(() => window.orbis.switchTab(id));
             setDestination('web');
@@ -346,9 +383,9 @@ export function App() {
             />
           </div>
           <IconButton
-            label={inspectorOpen ? 'Hide engine inspector' : 'Show engine inspector'}
-            active={inspectorOpen}
-            onClick={() => setInspectorOpen((o) => !o)}
+            label={inspectorOpenNow ? 'Hide engine inspector' : 'Show engine inspector'}
+            active={inspectorOpenNow}
+            onClick={toggleInspector}
           >
             <PanelRight size={15} />
           </IconButton>
@@ -435,20 +472,20 @@ export function App() {
                 canForward,
                 hasPage: !!savable,
                 bookmarked: !!savedAs,
-                sidebarCollapsed,
-                inspectorOpen,
+                sidebarCollapsed: sidebarCollapsedNow,
+                inspectorOpen: inspectorOpenNow,
               }}
               onRun={runCommand}
               onClose={() => setCommandOpen(false)}
             />
           )}
 
-          {inspectorOpen && (
+          {inspectorOpenNow && (
             <Inspector
               state={state}
               activeTab={activeTab}
               lastRecord={lastRecord}
-              onClose={() => setInspectorOpen(false)}
+              onClose={() => (compact ? setCompactInspectorOpen(false) : setInspectorOpen(false))}
             />
           )}
         </div>

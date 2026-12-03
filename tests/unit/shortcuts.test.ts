@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isShortcutKey, shortcutFor, type KeyInput } from '../../src/shared/shortcuts';
+import { isShortcutKey, replayFor, shortcutFor, type KeyInput } from '../../src/shared/shortcuts';
 
 const key = (k: string, over: Partial<KeyInput> = {}): KeyInput => ({
   type: 'keyDown',
@@ -30,6 +30,31 @@ describe('shortcuts taken from web pages', () => {
     expect(shortcutFor(key('t', { meta: true, shift: true }), true)).toBeNull();
     expect(shortcutFor(key('t', { meta: true, alt: true }), true)).toBeNull();
     expect(shortcutFor(key('t', { meta: true, type: 'keyUp' }), true)).toBeNull();
+  });
+
+  it('takes Cmd/Ctrl+1..9 for tabs', () => {
+    expect(shortcutFor(key('1', { meta: true }), true)).toBe('1');
+    expect(shortcutFor(key('9', { control: true }), false)).toBe('9');
+    expect(shortcutFor(key('0', { meta: true }), true)).toBeNull();
+  });
+
+  it('takes Ctrl+Tab and Ctrl+Shift+Tab on every platform', () => {
+    for (const mac of [true, false]) {
+      expect(shortcutFor(key('Tab', { control: true }), mac)).toBe('next-tab');
+      expect(shortcutFor(key('Tab', { control: true, shift: true }), mac)).toBe('prev-tab');
+      expect(shortcutFor(key('Tab'), mac)).toBeNull(); // plain Tab moves focus in the page
+      expect(shortcutFor(key('Tab', { shift: true }), mac)).toBeNull();
+    }
+  });
+
+  it('never mistakes a typed word for a tab shortcut', () => {
+    expect(shortcutFor(key('next-tab', { meta: true }), true)).toBeNull();
+  });
+
+  it('replays tab cycling as Ctrl+Tab', () => {
+    expect(replayFor('next-tab')).toEqual({ key: 'Tab', ctrlKey: true });
+    expect(replayFor('prev-tab')).toEqual({ key: 'Tab', ctrlKey: true, shiftKey: true });
+    expect(replayFor('k')).toEqual({ key: 'k', metaKey: true, ctrlKey: true });
   });
 
   it('validates keys crossing IPC', () => {

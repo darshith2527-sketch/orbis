@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { Bookmark } from '../../shared/types';
 import type { BookmarksPayload } from '../../shared/ipc';
 import { domainOf } from '../lib/derive';
-import { Button, EmptyState, IconButton } from '../components/ui';
+import { EmptyState, IconButton, Confirm } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 import { SiteIcon } from '../components/Brand';
 
@@ -44,14 +44,14 @@ export function BookmarksPage({
       title="Bookmarks"
       subtitle={`${bookmarks.length} saved ${bookmarks.length === 1 ? 'page' : 'pages'}`}
       toolbar={
-        <div className="flex h-8 w-64 items-center gap-2 rounded-[var(--radius-control)] bg-raised px-2.5 ring-1 ring-line focus-within:ring-accent/60">
+        <div className="flex h-8 w-64 items-center gap-2 rounded-control bg-fill px-2.5 ring-1 ring-line-soft focus-within:ring-accent/60">
           <Search size={13} className="shrink-0 text-text-faint" aria-hidden />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search bookmarks"
             aria-label="Search bookmarks"
-            className="min-w-0 flex-1 bg-transparent text-tiny text-text outline-none placeholder:text-text-faint/80"
+            className="min-w-0 flex-1 bg-transparent text-small text-text outline-none placeholder:text-text-faint/80"
           />
         </div>
       }
@@ -65,12 +65,12 @@ export function BookmarksPage({
       ) : filtered.length === 0 ? (
         <EmptyState title="No matches" body={`No bookmark matches “${query}”.`} />
       ) : (
-        <ul className="overflow-hidden rounded-[var(--radius-panel)] bg-surface ring-1 ring-line-soft">
+        <ul className="overflow-hidden rounded-panel bg-raised/85 ring-1 ring-line-soft">
           {filtered.map((b, i) => (
             <li
               key={b.id}
               className={[
-                'group flex items-center gap-3 px-3.5 py-2 hover:bg-raised',
+                'group flex items-center gap-3 px-3.5 py-2 hover:bg-fill-strong',
                 i > 0 ? 'border-t border-line-soft' : '',
               ].join(' ')}
             >
@@ -89,7 +89,7 @@ export function BookmarksPage({
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
                     aria-label="Bookmark name"
-                    className="h-7 min-w-0 flex-1 rounded-[var(--radius-control)] bg-raised px-2 text-tiny text-text outline-none ring-1 ring-accent/60"
+                    className="h-7 min-w-0 flex-1 rounded-control bg-raised px-2 text-small text-text outline-none ring-1 ring-accent/60"
                   />
                   <IconButton label="Save name" size="sm" onClick={() => saveRename(b.id)}>
                     <Check size={14} />
@@ -106,26 +106,21 @@ export function BookmarksPage({
                     title={`Open ${b.url}`}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <span className="block truncate text-tiny text-text">{b.title}</span>
-                    <span className="block truncate text-micro text-text-faint">{domainOf(b.url)}</span>
+                    <span className="block truncate text-small text-text">{b.title}</span>
+                    <span className="block truncate text-tiny text-text-faint">
+                      {domainOf(b.url)}
+                    </span>
                   </button>
                   {confirmDelete === b.id ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-micro text-text-dim">Delete?</span>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => {
-                          setConfirmDelete(null);
-                          void window.orbis.removeBookmark(b.id).then(onChanged);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(null)}>
-                        Cancel
-                      </Button>
-                    </div>
+                    <Confirm
+                      question="Delete?"
+                      confirmLabel="Delete"
+                      onConfirm={() => {
+                        setConfirmDelete(null);
+                        void window.orbis.removeBookmark(b.id).then(onChanged);
+                      }}
+                      onCancel={() => setConfirmDelete(null)}
+                    />
                   ) : (
                     <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       <IconButton

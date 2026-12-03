@@ -5,8 +5,9 @@
  * ===================
  *
  * Premium here means restraint. The depth comes from a layered surface ramp,
- * hairline borders and typography — not from gradients, glows or neon. One
- * accent colour, used sparingly enough that when it appears it means something.
+ * hairline borders and typography. One accent colour, violet, used sparingly
+ * enough that when it appears it means something: its gradient fill and glow
+ * mark only the one primary thing on screen. See DESIGN.md.
  *
  * Surfaces run darkest-at-the-back: `bg` is the window, `surface` the chrome,
  * `raised` a panel on the chrome, `overlay` a popover above everything. Nothing
@@ -14,57 +15,60 @@
  */
 
 @theme {
-  /* --- surface ramp, back to front --- */
-  --color-bg: #08080b;
-  --color-surface: #0e0e13;
-  --color-raised: #15151c;
-  --color-overlay: #1b1b24;
-  --color-sunken: #050507;
+  /* --- surface ramp, back to front (violet-tinted near-black, from the mockup) --- */
+  --color-bg: #0a0911; /* the window, internal pages */
+  --color-surface: #0d0c14; /* chrome: sidebar, tab strip, toolbar, inspector */
+  --color-raised: #13111d; /* cards and controls on the chrome */
+  --color-overlay: #1a1726; /* menus, popovers, dialogs */
+  --color-sunken: #07060c; /* the webpage well */
 
-  /* --- hairlines --- */
-  --color-line: #22222e;
-  --color-line-soft: #1a1a24;
-  --color-line-strong: #32323f;
+  /* --- hairlines and fills: translucent white, so they sit right on any surface --- */
+  --color-line-soft: rgb(255 255 255 / 0.06);
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-fill: rgb(255 255 255 / 0.04); /* a row or tile at rest */
+  --color-fill-strong: rgb(255 255 255 / 0.08); /* the same, hovered */
 
   /* --- text ramp --- */
-  --color-text: #ececf2;
-  --color-text-dim: #9b9bac;
-  --color-text-faint: #6a6a7b;
+  --color-text: #f4f3fa;
+  --color-text-dim: #b3b0c4;
+  --color-text-faint: #7b7890;
 
-  /* --- accent: soft violet, one hue, three weights --- */
-  --color-accent: #7c6cff;
-  --color-accent-soft: #a79cff;
-  --color-accent-deep: #5a49e0;
+  /* --- accent: violet, one hue, three weights --- */
+  --color-accent: #8b5cf6;
+  --color-accent-soft: #a78bfa;
+  --color-accent-deep: #6d28d9;
 
   /* --- semantic --- */
   --color-ok: #3ec98a;
   --color-warn: #e5a84b;
   --color-danger: #f2626b;
 
-  /* --- workspace accents, for later --- */
-  --color-ws-violet: #7c6cff;
-  --color-ws-blue: #4b9dff;
-  --color-ws-green: #3ec98a;
-  --color-ws-amber: #e5a84b;
-  --color-ws-rose: #f2626b;
-
-  /* --- type scale --- */
+  /* --- type scale: every size in the interface is one of these --- */
   --text-micro: 10px;
   --text-tiny: 11px;
   --text-small: 12px;
   --text-base: 13px;
+  --text-md: 14px;
   --text-lg: 15px;
   --text-xl: 19px;
-  --text-display: 28px;
+  --text-2xl: 24px;
+  --text-display: 30px;
+  --text-hero: 46px;
 
-  /* --- radii: 6 for controls, 10 for panels, 14 for pages --- */
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --radius-page: 14px;
+  /* --- radii: controls, rows, cards, page-sized containers --- */
+  --radius-control: 8px;
+  --radius-row: 12px;
+  --radius-panel: 16px;
+  --radius-page: 20px;
 
-  /* --- depth: two shadows only --- */
-  --shadow-panel: 0 2px 8px rgb(0 0 0 / 0.35);
-  --shadow-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
+  /* --- depth: a card shadow, an overlay shadow, and the accent glow --- */
+  --shadow-panel: 0 2px 10px rgb(0 0 0 / 0.35);
+  --shadow-overlay: 0 24px 80px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-glow: 0 4px 18px -6px rgb(124 58 237 / 0.7);
+
+  /* --- motion --- */
+  --ease-orbis: cubic-bezier(0.2, 0, 0, 1);
 
   --font-sans:
     'Inter var', Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
@@ -82,6 +86,13 @@ body,
 #root {
   height: 100%;
   margin: 0;
+}
+
+/* Native controls (checkboxes, selects, date pickers, scrollbars) draw dark and
+   in the accent colour, instead of the platform's light defaults. */
+:root {
+  color-scheme: dark;
+  accent-color: var(--color-accent);
 }
 
 body {
@@ -145,11 +156,17 @@ body {
     *::after {
       transition-duration: 0.01ms !important;
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
     }
   }
 }
 
 @layer utilities {
+  /* The accent as a fill, for the one primary thing on screen: the active
+     sidebar destination, the Start page's Go button. */
+  .bg-accent-gradient {
+    background-image: linear-gradient(90deg, #7c3aed, rgb(109 40 217 / 0.85));
+  }
   .text-balance {
     text-wrap: balance;
   }
@@ -184,8 +201,67 @@ body {
   background-clip: padding-box;
 }
 
+/* Motion. Each animation marks something arriving, so the eye knows where to
+   look; nothing moves for decoration or loops except the loading sliver. All
+   are short (140–200 ms) on the one curve, and prefers-reduced-motion turns
+   them off (see the base layer). */
+@keyframes orbis-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes orbis-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes orbis-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes orbis-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* An ORBIS page opening in place of a website. */
+.orbis-page-in {
+  animation: orbis-fade-rise 200ms var(--ease-orbis);
+}
+/* A dialog, popover or the Command Center. */
+.orbis-pop-in {
+  animation: orbis-pop 160ms var(--ease-orbis);
+}
+/* The dimmed backdrop behind a dialog. */
+.orbis-fade-in {
+  animation: orbis-fade 140ms var(--ease-orbis);
+}
+/* A bar arriving under the toolbar (a permission question). */
+.orbis-slide-in {
+  animation: orbis-slide-down 180ms var(--ease-orbis);
+}
+
 /* An indeterminate progress sliver for the address bar while a page loads.
-   One animation in the whole app, and it means exactly one thing. */
+   The one looping animation, and it means exactly one thing. */
 @keyframes orbis-indeterminate {
   0% {
     transform: translateX(-100%);

@@ -61,10 +61,10 @@ export function StartPage({
   const recent = useMemo(() => recentSites(entries, 4), [entries]);
 
   return (
-    <div className="relative h-full overflow-y-auto bg-[#0a0911]">
+    <div className="orbis-page-in relative h-full overflow-y-auto bg-bg">
       <HeroBackdrop />
 
-      <div className="absolute right-6 top-5 z-10 flex items-center gap-2 rounded-full bg-white/[0.04] px-3.5 py-1.5 text-small text-text ring-1 ring-white/10 backdrop-blur-md">
+      <div className="absolute right-6 top-5 z-10 flex items-center gap-2 rounded-full bg-fill px-3.5 py-1.5 text-small text-text ring-1 ring-line backdrop-blur-md">
         <span className="h-2 w-2 rounded-full bg-ok shadow-[0_0_8px] shadow-ok/70" aria-hidden />
         Personal
       </div>
@@ -72,9 +72,9 @@ export function StartPage({
       <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-8 pb-10 pt-[clamp(48px,9vh,96px)]">
         <div className="flex items-center gap-4">
           <OrbisLogo size={64} />
-          <h1 className="text-[46px] font-light leading-none tracking-[0.22em] text-white">ORBIS</h1>
+          <h1 className="text-hero font-light leading-none tracking-[0.22em] text-text">ORBIS</h1>
         </div>
-        <p className="mt-3 text-[16px] text-white/75">The web, connected.</p>
+        <p className="mt-3 text-lg text-text-dim">The web, connected.</p>
 
         <form
           onSubmit={(e) => {
@@ -87,8 +87,8 @@ export function StartPage({
           }}
           className="mt-9 w-full max-w-[780px]"
         >
-          <div className="flex h-[58px] items-center gap-3 rounded-full bg-[#15121f]/70 pl-6 pr-2 ring-1 ring-white/10 backdrop-blur-xl transition focus-within:ring-accent/70">
-            <Search size={20} className="shrink-0 text-white/70" aria-hidden />
+          <div className="flex h-[58px] items-center gap-3 rounded-full bg-raised/70 pl-6 pr-2 ring-1 ring-line backdrop-blur-xl transition focus-within:ring-accent/70">
+            <Search size={20} className="shrink-0 text-text-dim" aria-hidden />
             <input
               value={value}
               onChange={(e) => setValue(e.target.value)}
@@ -96,12 +96,12 @@ export function StartPage({
               aria-label="Search the web or enter an address"
               spellCheck={false}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-white/45"
+              className="min-w-0 flex-1 bg-transparent text-lg text-text outline-none placeholder:text-text-faint"
             />
             <button
               type="submit"
               aria-label="Go"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[linear-gradient(135deg,#8b5cf6,#6d28d9)] text-white shadow-[0_0_18px] shadow-[#7c3aed]/50 hover:brightness-110"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-gradient text-text shadow-glow hover:brightness-110"
             >
               <ArrowRight size={18} />
             </button>
@@ -125,7 +125,11 @@ export function StartPage({
                 kbd="⌘T"
                 onClick={() => void window.orbis.newTab()}
               />
-              <QuickRow icon={<History size={17} />} label="View History" onClick={() => onGo('history')} />
+              <QuickRow
+                icon={<History size={17} />}
+                label="View History"
+                onClick={() => onGo('history')}
+              />
               <QuickRow
                 icon={<Share2 size={17} />}
                 label="Visual History Map"
@@ -142,7 +146,7 @@ export function StartPage({
           <Card
             icon={<BarChart3 size={18} className="text-accent-soft" />}
             title="Your Browsing Activity"
-            aside={<span className="text-small text-white/50">Last 7 days</span>}
+            aside={<span className="text-small text-text-dim">Last 7 days</span>}
           >
             <Activity week={week} entries={entries} openTabs={state.tabOrder.length} />
           </Card>
@@ -154,14 +158,14 @@ export function StartPage({
               <button
                 type="button"
                 onClick={() => onGo('history')}
-                className="flex items-center gap-1 text-small text-accent-soft hover:text-white"
+                className="flex items-center gap-1 text-small text-accent-soft hover:text-text"
               >
                 See all <ArrowRight size={13} />
               </button>
             }
           >
             {recent.length === 0 ? (
-              <p className="py-6 text-center text-small text-white/45">
+              <p className="py-6 text-center text-small text-text-faint">
                 Sites you visit will appear here.
               </p>
             ) : (
@@ -172,14 +176,14 @@ export function StartPage({
                       type="button"
                       onClick={() => onNavigate(s.url)}
                       title={s.url}
-                      className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-white/[0.05]"
+                      className="flex w-full items-center gap-3 rounded-row px-2 py-1.5 text-left hover:bg-fill"
                     >
                       <SiteIcon domain={s.domain} size={34} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-white">
+                        <span className="block truncate text-base font-medium text-text">
                           {s.title}
                         </span>
-                        <span className="block truncate text-tiny text-white/50">{s.domain}</span>
+                        <span className="block truncate text-tiny text-text-dim">{s.domain}</span>
                       </span>
                     </button>
                   </li>
@@ -196,7 +200,10 @@ export function StartPage({
 /** Night sky over violet mountains, drawn in CSS and SVG: no image asset. */
 function HeroBackdrop() {
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 h-[620px] overflow-hidden" aria-hidden>
+    <div
+      className="pointer-events-none absolute inset-x-0 top-0 h-[620px] overflow-hidden"
+      aria-hidden
+    >
       <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_0%,#2a1f4a_0%,#171127_45%,#0a0911_100%)]" />
       <div className="absolute left-1/2 top-[300px] h-[260px] w-[900px] -translate-x-1/2 rounded-full bg-[#b45cc8]/25 blur-[90px]" />
       <svg
@@ -286,10 +293,10 @@ function Shortcuts({ onNavigate }: { onNavigate: (url: string) => void }) {
               onClick={() => setAdding((a) => !a)}
               className="group flex w-[72px] flex-col items-center gap-2"
             >
-              <span className="grid h-[64px] w-[64px] place-items-center rounded-2xl bg-white/[0.05] text-accent-soft ring-1 ring-white/10 backdrop-blur-md transition group-hover:-translate-y-0.5 group-hover:bg-white/[0.09]">
+              <span className="grid h-[64px] w-[64px] place-items-center rounded-panel bg-fill text-accent-soft ring-1 ring-line backdrop-blur-md transition group-hover:-translate-y-0.5 group-hover:bg-fill-strong">
                 <Plus size={24} />
               </span>
-              <span className="text-[13px] text-white/85">Add Site</span>
+              <span className="text-base text-text">Add Site</span>
             </button>
           </li>
         )}
@@ -301,7 +308,7 @@ function Shortcuts({ onNavigate }: { onNavigate: (url: string) => void }) {
             e.preventDefault();
             add();
           }}
-          className="mt-4 flex items-center gap-2 rounded-full bg-[#15121f]/80 p-1.5 pl-4 ring-1 ring-white/10 backdrop-blur-xl"
+          className="mt-4 flex items-center gap-2 rounded-full bg-raised/80 p-1.5 pl-4 ring-1 ring-line backdrop-blur-xl"
         >
           <input
             autoFocus
@@ -310,18 +317,18 @@ function Shortcuts({ onNavigate }: { onNavigate: (url: string) => void }) {
             placeholder="example.com"
             aria-label="Site address"
             spellCheck={false}
-            className="w-56 bg-transparent text-small text-white outline-none placeholder:text-white/40"
+            className="w-56 bg-transparent text-small text-text outline-none placeholder:text-text-faint"
           />
           <button
             type="submit"
-            className="rounded-full bg-accent/80 px-3.5 py-1.5 text-small font-medium text-white hover:bg-accent"
+            className="rounded-full bg-accent/80 px-3.5 py-1.5 text-small font-medium text-text hover:bg-accent"
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => setAdding(false)}
-            className="rounded-full px-2.5 py-1.5 text-small text-white/60 hover:text-white"
+            className="rounded-full px-2.5 py-1.5 text-small text-text-dim hover:text-text"
           >
             Cancel
           </button>
@@ -348,17 +355,17 @@ function ShortcutTile({
         title={shortcut.url}
         className="flex w-[72px] flex-col items-center gap-2"
       >
-        <span className="grid h-[64px] w-[64px] place-items-center rounded-2xl bg-white/[0.06] ring-1 ring-white/10 backdrop-blur-md transition group-hover:-translate-y-0.5 group-hover:bg-white/[0.1]">
+        <span className="grid h-[64px] w-[64px] place-items-center rounded-panel bg-fill-strong ring-1 ring-line backdrop-blur-md transition group-hover:-translate-y-0.5 group-hover:bg-fill-strong">
           <SiteIcon domain={domainOf(shortcut.url)} size={34} />
         </span>
-        <span className="max-w-full truncate text-[13px] text-white/85">{shortcut.label}</span>
+        <span className="max-w-full truncate text-base text-text">{shortcut.label}</span>
       </button>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${shortcut.label}`}
-          className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-[#2a2440] text-white/70 opacity-0 ring-1 ring-white/15 hover:text-white group-hover:opacity-100"
+          className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-overlay text-text-dim opacity-0 ring-1 ring-line-strong hover:text-text group-hover:opacity-100"
         >
           <X size={11} />
         </button>
@@ -379,10 +386,10 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl bg-[#13111d]/85 p-5 ring-1 ring-white/[0.07] backdrop-blur-xl">
+    <section className="rounded-panel bg-raised/85 p-5 ring-1 ring-line-soft backdrop-blur-xl">
       <header className="mb-4 flex items-center gap-2.5">
         {icon}
-        <h2 className="text-[15px] font-semibold text-white">{title}</h2>
+        <h2 className="text-lg font-semibold text-text">{title}</h2>
         {aside && <div className="ml-auto">{aside}</div>}
       </header>
       {children}
@@ -405,16 +412,16 @@ function QuickRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-xl bg-white/[0.03] px-3.5 py-2 text-left text-[13px] text-white/90 ring-1 ring-white/[0.05] hover:bg-white/[0.07]"
+      className="flex w-full items-center gap-3 rounded-row bg-fill px-3.5 py-2 text-left text-base text-text ring-1 ring-line-soft hover:bg-fill-strong"
     >
       <span className="text-accent-soft">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {kbd ? (
-        <kbd className="rounded-md bg-white/[0.07] px-1.5 py-0.5 font-sans text-tiny text-white/60">
+        <kbd className="rounded-md bg-fill-strong px-1.5 py-0.5 font-sans text-tiny text-text-dim">
           {kbd}
         </kbd>
       ) : (
-        <ChevronRight size={15} className="text-white/40" />
+        <ChevronRight size={15} className="text-text-faint" />
       )}
     </button>
   );
@@ -449,8 +456,8 @@ function Activity({
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div>
-      <div className="text-[30px] font-semibold tabular-nums leading-tight text-white">{value}</div>
-      <div className="mt-0.5 text-small text-white/55">{label}</div>
+      <div className="text-display font-semibold tabular-nums leading-tight text-text">{value}</div>
+      <div className="mt-0.5 text-small text-text-dim">{label}</div>
     </div>
   );
 }
@@ -483,7 +490,12 @@ function Sparkline({ week }: { week: DayCount[] }) {
 
   return (
     <div className="mt-3">
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-[96px] w-full" preserveAspectRatio="none" aria-hidden>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="h-[96px] w-full"
+        preserveAspectRatio="none"
+        aria-hidden
+      >
         <defs>
           <linearGradient id="orbis-spark-line" x1="0" x2="1">
             <stop offset="0" stopColor="#6d28d9" />
@@ -495,9 +507,15 @@ function Sparkline({ week }: { week: DayCount[] }) {
           </linearGradient>
         </defs>
         <path d={area} fill="url(#orbis-spark-area)" />
-        <path d={line} fill="none" stroke="url(#orbis-spark-line)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+        <path
+          d={line}
+          fill="none"
+          stroke="url(#orbis-spark-line)"
+          strokeWidth="2.5"
+          vectorEffect="non-scaling-stroke"
+        />
       </svg>
-      <div className="mt-1 flex justify-between px-1 text-micro text-white/40">
+      <div className="mt-1 flex justify-between px-1 text-micro text-text-faint">
         {week.map((d) => (
           <span key={d.day} title={`${d.count} ${d.count === 1 ? 'visit' : 'visits'}`}>
             {day(d.day)}

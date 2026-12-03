@@ -14,6 +14,7 @@ import {
   groupByDay,
   navigationTypeCounts,
 } from '../../src/renderer/lib/derive';
+import { navigationLabel } from '../../src/renderer/lib/derive';
 
 const engine = () => new BrowserEngine(fakeClock());
 
@@ -242,5 +243,20 @@ describe('start page activity', () => {
       ['a.com', 'https://a.com/2'],
       ['b.com', 'https://b.com/'],
     ]);
+  });
+});
+
+describe('navigation labels', () => {
+  it('has words for every way the engine records a navigation', () => {
+    const types = [
+      'address-bar',
+      'link',
+      'redirect',
+      'reload',
+      'history',
+      'same-document',
+      'restore',
+    ];
+    for (const t of types) expect(navigationLabel(t)).not.toBe(t);
   });
 });

@@ -11,7 +11,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Bookmark as BookmarkT, BrowserState } from '../../shared/types';
-import { searchCommands, type Command, type CommandContext, type CommandKind } from '../lib/commands';
+import {
+  searchCommands,
+  type Command,
+  type CommandContext,
+  type CommandKind,
+} from '../lib/commands';
 import { useVisits } from '../lib/useVisits';
 
 /**
@@ -80,7 +85,7 @@ export function CommandCenter({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-[12vh] backdrop-blur-[2px]"
+      className="orbis-fade-in fixed inset-0 z-50 flex items-start justify-center bg-bg/60 px-4 pt-[12vh] backdrop-blur-[2px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -89,10 +94,10 @@ export function CommandCenter({
         role="dialog"
         aria-modal="true"
         aria-label="Command Center"
-        className="flex max-h-[70vh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl bg-[#15131f] shadow-[0_24px_80px_-12px] shadow-black/80 ring-1 ring-white/[0.09]"
+        className="orbis-pop-in flex max-h-[70vh] w-full max-w-[640px] flex-col overflow-hidden rounded-panel bg-overlay shadow-overlay ring-1 ring-line"
       >
-        <div className="flex items-center gap-3 border-b border-white/[0.07] px-4">
-          <Search size={17} className="shrink-0 text-white/45" aria-hidden />
+        <div className="flex items-center gap-3 border-b border-line-soft px-4">
+          <Search size={17} className="shrink-0 text-text-faint" aria-hidden />
           <input
             autoFocus
             value={query}
@@ -118,15 +123,15 @@ export function CommandCenter({
             aria-activedescendant={results[current] ? `command-${current}` : undefined}
             spellCheck={false}
             autoComplete="off"
-            className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-white/35"
+            className="h-14 min-w-0 flex-1 bg-transparent text-lg text-text outline-none placeholder:text-text-faint"
           />
-          <kbd className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-micro text-white/45">
+          <kbd className="shrink-0 rounded-md bg-fill-strong px-1.5 py-0.5 text-micro text-text-faint">
             esc
           </kbd>
         </div>
 
         {results.length === 0 ? (
-          <p className="px-4 py-10 text-center text-small text-white/45">
+          <p className="px-4 py-10 text-center text-small text-text-faint">
             Nothing matches “{query.trim()}”.
           </p>
         ) : (
@@ -149,40 +154,40 @@ export function CommandCenter({
                   onMouseMove={() => setSelected(i)}
                   onClick={() => run(c)}
                   className={[
-                    'flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2',
+                    'flex cursor-pointer items-center gap-3 rounded-row px-3 py-2',
                     active ? 'bg-accent/20 ring-1 ring-accent/30' : '',
                   ].join(' ')}
                 >
                   <span
                     className={[
-                      'grid h-8 w-8 shrink-0 place-items-center rounded-lg',
-                      active ? 'bg-accent/30 text-white' : 'bg-white/[0.05] text-white/60',
+                      'grid h-8 w-8 shrink-0 place-items-center rounded-control',
+                      active ? 'bg-accent/30 text-text' : 'bg-fill text-text-dim',
                     ].join(' ')}
                   >
                     {KIND_ICON[c.kind]}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] text-white">{c.title}</span>
-                    <span className="block truncate text-tiny text-white/45">{c.subtitle}</span>
+                    <span className="block truncate text-md text-text">{c.title}</span>
+                    <span className="block truncate text-tiny text-text-faint">{c.subtitle}</span>
                   </span>
                   {c.shortcut && (
-                    <kbd className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-micro text-white/50">
+                    <kbd className="shrink-0 rounded-md bg-fill-strong px-1.5 py-0.5 text-micro text-text-dim">
                       {c.shortcut}
                     </kbd>
                   )}
                   {KIND_LABEL[c.kind] && (
-                    <span className="w-16 shrink-0 text-right text-micro text-white/35">
+                    <span className="w-16 shrink-0 text-right text-micro text-text-faint">
                       {KIND_LABEL[c.kind]}
                     </span>
                   )}
-                  {active && <ArrowRight size={14} className="shrink-0 text-white/60" />}
+                  {active && <ArrowRight size={14} className="shrink-0 text-text-dim" />}
                 </li>
               );
             })}
           </ul>
         )}
 
-        <div className="flex items-center gap-4 border-t border-white/[0.07] px-4 py-2 text-micro text-white/40">
+        <div className="flex items-center gap-4 border-t border-line-soft px-4 py-2 text-micro text-text-faint">
           <span className="flex items-center gap-1.5">
             <CommandIcon size={11} /> K to open
           </span>

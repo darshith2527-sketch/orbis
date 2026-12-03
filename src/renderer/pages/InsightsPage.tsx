@@ -1,7 +1,7 @@
 import { BarChart3 } from 'lucide-react';
 import { useMemo } from 'react';
 import type { BrowserState } from '../../shared/types';
-import { buildInsights } from '../lib/derive';
+import { buildInsights, navigationLabel } from '../lib/derive';
 import { useVisits } from '../lib/useVisits';
 import { EmptyState, Meter, Panel, Stat } from '../components/ui';
 import { PageShell } from '../components/PageShell';
@@ -55,10 +55,8 @@ export function InsightsPage({ state }: { state: BrowserState }) {
             {i.topDomains.map((d) => (
               <li key={d.domain}>
                 <div className="mb-1 flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1 truncate text-tiny text-text">{d.domain}</span>
-                  <span className="shrink-0 text-micro tabular-nums text-text-faint">
-                    {d.count}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate text-small text-text">{d.domain}</span>
+                  <span className="shrink-0 text-tiny tabular-nums text-text-faint">{d.count}</span>
                 </div>
                 <Meter value={d.count} total={maxDomain} />
               </li>
@@ -71,10 +69,10 @@ export function InsightsPage({ state }: { state: BrowserState }) {
             {i.navigationTypes.map((t) => (
               <li key={t.type}>
                 <div className="mb-1 flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1 truncate text-tiny text-text">{t.type}</span>
-                  <span className="shrink-0 text-micro tabular-nums text-text-faint">
-                    {t.count}
+                  <span className="min-w-0 flex-1 truncate text-small text-text">
+                    {navigationLabel(t.type)}
                   </span>
+                  <span className="shrink-0 text-tiny tabular-nums text-text-faint">{t.count}</span>
                 </div>
                 <Meter value={t.count} total={totalNav} tone="dim" />
               </li>
@@ -84,13 +82,13 @@ export function InsightsPage({ state }: { state: BrowserState }) {
       </div>
 
       {i.busiestTab && (
-        <p className="mt-4 text-tiny text-text-faint">
+        <p className="mt-4 text-small text-text-faint">
           Busiest tab: <span className="text-text">{i.busiestTab.title}</span> with{' '}
           {i.busiestTab.count} {i.busiestTab.count === 1 ? 'page' : 'pages'} in its history.
         </p>
       )}
 
-      <p className="mt-4 text-tiny leading-relaxed text-text-faint">
+      <p className="mt-4 text-small leading-relaxed text-text-faint">
         No time-on-site figure appears here. ORBIS records when a page was visited but not when it
         was left, so any duration would be an estimate presented as a measurement.
       </p>
