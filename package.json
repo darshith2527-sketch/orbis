@@ -1,7 +1,7 @@
 {
   "name": "orbis",
   "version": "0.1.0",
-  "description": "ORBIS \u2014 The web, connected. A Chromium-powered desktop browser with its own navigation-history engine.",
+  "description": "ORBIS — The web, connected. A Chromium-powered desktop browser with its own navigation-history engine.",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {
@@ -9,6 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
+    "dist:mac": "electron-vite build && electron-builder --mac --arm64",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -21,11 +22,29 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "app.orbis.browser",
+    "productName": "ORBIS",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false
+    }
   },
   "dependencies": {
     "lucide-react": "^1.87.0",

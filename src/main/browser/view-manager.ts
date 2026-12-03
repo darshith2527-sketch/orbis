@@ -219,10 +219,12 @@ export class ViewManager {
     this.views.delete(tabId);
     this.loaded.delete(tabId);
     this.deps.engine.intents.clearTab(tabId);
-    this.deps.window.contentView.removeChildView(view);
+    // After the window's 'closed' event its contentView throws "Object has been
+    // destroyed"; an uncaught throw there crashed ORBIS on every quit.
+    if (!this.deps.window.isDestroyed()) this.deps.window.contentView.removeChildView(view);
     // Release the renderer process rather than leaking it for the session's
     // lifetime (invariant I10's "closed tabs do not retain live resources").
-    view.webContents.close();
+    if (!view.webContents.isDestroyed()) view.webContents.close();
   }
 
   setBounds(rect: Rect): void {

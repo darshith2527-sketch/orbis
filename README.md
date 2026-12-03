@@ -28,7 +28,11 @@ Other scripts:
 npm test             # 90 unit + integration tests on the engine
 npm run typecheck    # strict TypeScript across main, preload and renderer
 npm run build        # production build into out/
+npm run dist:mac     # unsigned Apple Silicon .dmg into dist/
 ```
+
+The .dmg is ad-hoc signed, not notarized: on first open macOS blocks it. Right-click the app →
+Open, or allow it in System Settings → Privacy & Security.
 
 ## What to look at first
 
@@ -163,8 +167,9 @@ Stated plainly rather than left for you to discover:
 - **Back and Forward re-load the target URL** rather than using Chromium's own back-forward cache.
   This keeps our engine unambiguously the source of truth and avoids index divergence between our
   history and Chromium's, at the cost of instant restore and scroll position.
-- **No persistence.** State lives in memory and resets on launch. Workspaces, snapshots and session
-  restore are designed (see `ORBIS_PROJECT_CONTEXT.md`) but not built.
+- **Partial persistence.** Open tabs (with their full Back/Forward paths) and visit history survive a
+  restart. Workspaces, snapshots, bookmarks and downloads are designed (see
+  `ORBIS_PROJECT_CONTEXT.md`) but not built.
 - **Page titles** come from Chromium's `page-title-updated`; until it fires, the host name is shown.
 - **Nine of the ten signature features are not implemented.** This release is the foundation layer:
   a real browser with a correct, observable history engine. The rest is documented backlog.

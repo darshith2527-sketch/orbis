@@ -125,9 +125,13 @@ function createWindow(): void {
     history?.flush();
   });
   window.on('closed', () => {
-    views?.destroyAll();
+    // Drop the references first: closing the tab views can still emit load
+    // events, and those must not reach a window or chrome that no longer exist.
+    const closing = views;
+    views = null;
     window = null;
     chrome = null;
+    closing?.destroyAll();
   });
 }
 

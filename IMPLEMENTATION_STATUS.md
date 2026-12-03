@@ -124,6 +124,37 @@ Verified live: 5 visits → 0, file emptied, tab paths intact, the next visit re
 
 Not yet: clearing cache and cookies, bookmarks, downloads.
 
+## Packaged macOS build — 2026-12-03
+
+`npm run dist:mac` builds with electron-vite, then electron-builder 26 writes
+`dist/ORBIS-0.1.0-arm64.dmg` (Apple Silicon only; `--x64` or `--universal` for an Intel demo
+machine). Only `out/**` goes into the asar. Not signed with a Developer ID and not notarized: the
+bundle is ad-hoc signed (`mac.identity: "-"`), because an arm64 app with no signature at all is
+refused as "damaged". `codesign --verify --deep --strict` passes. There is no app icon yet; the
+default Electron icon is used.
+
+Verified on the packaged app (same user account):
+
+- [x] The chrome loads from inside `app.asar`, preload API present, Start page renders
+- [x] Session restored from the existing profile; validator 10/10
+- [x] A real page loads (wikipedia.org, redirect to www recorded as `redirect`)
+- [x] A second launch exits (0.15 s)
+- [x] Quit, relaunch: the new tab is restored and its page loads
+
+Bug found and fixed: **ORBIS crashed on every quit** (SIGTRAP, dev and packaged builds alike).
+On the window's `closed` event, `destroyAll()` called `contentView.removeChildView()` on a window
+Electron had already destroyed, which throws "Object has been destroyed"; Electron's error alert
+then crashed during shutdown. Saving had already happened in `close`, so no data was lost. Teardown
+now skips a destroyed window or webContents, and the module drops its references before closing the
+tab views. Confirmed by a standalone repro on Electron 45 and by a clean exit (code 0, no crash
+report) from the rebuilt app.
+
+Still needs a human hand:
+
+- [ ] Clean user account: copy the dmg, drag ORBIS to Applications, open it. Gatekeeper will block
+      the first launch (right-click → Open, or System Settings → Privacy & Security → Open Anyway).
+      Then browse, quit, relaunch, confirm tabs restore.
+
 ## Start page and sidebar redesign — 2026-12-03
 
 Rebuilt to match the ORBIS mockup: violet hero with drawn mountains (CSS/SVG, no image assets),
