@@ -1,4 +1,4 @@
-import type { BrowserState, LogRecord } from './types';
+import type { BrowserState, HistoryEntry, LogRecord } from './types';
 
 /**
  * The IPC contract, plus hand-written runtime validators.
@@ -15,6 +15,7 @@ export const CHANNELS = {
   // renderer -> main, expects a reply
   getState: 'orbis:get-state',
   getHistory: 'orbis:get-history',
+  clearHistory: 'orbis:clear-history',
   navigate: 'orbis:navigate',
   back: 'orbis:back',
   forward: 'orbis:forward',
@@ -34,6 +35,12 @@ export interface Rect {
   y: number;
   width: number;
   height: number;
+}
+
+/** The visit archive, and the moment before which visits were cleared (0 if never). */
+export interface HistoryPayload {
+  visits: HistoryEntry[];
+  clearedBefore: number;
 }
 
 export interface StatePayload {

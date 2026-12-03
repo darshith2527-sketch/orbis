@@ -127,3 +127,46 @@ describe('mergeVisits', () => {
     ]);
   });
 });
+
+describe('clearing history', () => {
+  it('empties the archive and writes the cutoff to disk at once', () => {
+    let t = 1000;
+    const store = new HistoryStore(file, () => t);
+    const e = new BrowserEngine(fakeClock());
+    e.dispatch({ type: 'NAVIGATED', url: 'https://a.com' });
+    store.record(e.getState());
+    t = Number.MAX_SAFE_INTEGER - 1; // after every fake-clock visit
+    store.clear();
+    expect(store.list()).toEqual([]);
+    const again = new HistoryStore(file);
+    again.load();
+    expect(again.list()).toEqual([]);
+    expect(again.clearedBefore).toBe(t);
+  });
+
+  it('does not re-archive pages that open tabs still hold, but does archive new visits', () => {
+    const clock = fakeClock();
+    const store = new HistoryStore(file, () => clock.now());
+    const e = new BrowserEngine(clock);
+    e.dispatch({ type: 'NAVIGATED', url: 'https://old.com' });
+    store.record(e.getState());
+    store.clear();
+    expect(store.record(e.getState())).toBe(false); // old.com is still in the tab
+    e.dispatch({ type: 'NAVIGATED', url: 'https://new.com' });
+    store.record(e.getState());
+    expect(urls(store)).toEqual(['new.com']);
+    expect(e.dispatch({ type: 'BACK' }).record.outcome).toBe('OK'); // tab keeps Back
+  });
+
+  it('mergeVisits hides live entries from before the cutoff', () => {
+    const e = new BrowserEngine(fakeClock());
+    e.dispatch({ type: 'NAVIGATED', url: 'https://old.com' });
+    const cutoff = activeEntryTime(e);
+    expect(mergeVisits([], e.getState(), cutoff)).toEqual([]);
+    expect(mergeVisits([], e.getState(), cutoff - 1)).toHaveLength(1);
+  });
+});
+
+function activeEntryTime(e: BrowserEngine): number {
+  return e.getState().tabs['tab-1'].entries[0].visitedAt;
+}

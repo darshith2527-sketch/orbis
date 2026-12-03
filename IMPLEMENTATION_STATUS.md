@@ -116,7 +116,13 @@ from a forward branch by a later visit, and earlier sessions. `src/main/persiste
 Verified live: a page visited in a new tab, then the tab closed, stays on the History page and is
 still there after quitting and relaunching.
 
-Not yet: clearing history, bookmarks, downloads.
+Clearing history: History page → "Clear history…", then confirm. The archive is emptied and a
+`clearedBefore` cutoff is written to disk at once; visits from before it are never archived or
+shown again. Open tabs keep their Back and Forward, as in other browsers, so their paths still sit
+in `session.json` until those tabs are closed. Chromium's own cache and cookies are not cleared.
+Verified live: 5 visits → 0, file emptied, tab paths intact, the next visit recorded normally.
+
+Not yet: clearing cache and cookies, bookmarks, downloads.
 
 ## UI redesign — implemented
 

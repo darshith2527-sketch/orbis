@@ -25,6 +25,13 @@ export class HistoryStore {
   private visits = new Map<string, HistoryEntry>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private dirty = false;
+  /**
+   * When the user last cleared history. Visits at or before this moment are
+   * never archived again, even though open tabs still hold them for Back and
+   * Forward — the same as clearing history in any browser leaves open tabs as
+   * they are.
+   */
+  private cleared = 0;
 
   constructor(
     private readonly file: string,
@@ -36,6 +43,7 @@ export class HistoryStore {
   /** Read the archive. An unreadable file is set aside and the archive starts empty. */
   load(): void {
     this.visits.clear();
+    this.cleared = 0;
     if (!existsSync(this.file)) return;
     let raw: unknown;
     try {
@@ -48,6 +56,9 @@ export class HistoryStore {
       this.quarantine();
       return;
     }
+    if (typeof raw.clearedBefore === 'number' && Number.isFinite(raw.clearedBefore)) {
+      this.cleared = raw.clearedBefore;
+    }
     // One malformed visit is dropped, not a reason to lose the rest.
     for (const v of raw.visits) if (isEntry(v)) this.visits.set(v.id, { ...v });
   }
@@ -57,6 +68,7 @@ export class HistoryStore {
     let changed = false;
     for (const tab of Object.values(state.tabs)) {
       for (const e of tab.entries) {
+        if (e.visitedAt <= this.cleared) continue;
         const known = this.visits.get(e.id);
         if (
           known &&
@@ -72,6 +84,19 @@ export class HistoryStore {
     }
     if (changed) this.schedule();
     return changed;
+  }
+
+  /** The moment history was last cleared; 0 if never. */
+  get clearedBefore(): number {
+    return this.cleared;
+  }
+
+  /** Forget every visit up to now, and write that to disk immediately. */
+  clear(): void {
+    this.visits.clear();
+    this.cleared = this.now();
+    this.dirty = true;
+    this.flush();
   }
 
   /** All archived visits, newest first. */
@@ -105,7 +130,8 @@ export class HistoryStore {
     }
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ version: HISTORY_VERSION, savedAt: this.now(), visits: kept }));
+    const body = { version: HISTORY_VERSION, savedAt: this.now(), clearedBefore: this.cleared, visits: kept };
+    writeFileSync(tmp, JSON.stringify(body));
     renameSync(tmp, this.file);
   }
 

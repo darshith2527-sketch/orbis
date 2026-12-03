@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { BrowserState } from '../../shared/types';
 import { domainOf, formatTime, groupByDay } from '../lib/derive';
 import { useVisits } from '../lib/useVisits';
-import { EmptyState } from '../components/ui';
+import { Button, EmptyState } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 
 /**
@@ -19,6 +19,8 @@ export function HistoryPage({
   onOpen: (url: string) => void;
 }) {
   const [query, setQuery] = useState('');
+  // Clearing is irreversible, so it takes a second click to confirm.
+  const [confirming, setConfirming] = useState(false);
   const entries = useVisits(state);
 
   const filtered = useMemo(() => {
@@ -36,15 +38,47 @@ export function HistoryPage({
       title="History"
       subtitle={`${entries.length} ${entries.length === 1 ? 'visit' : 'visits'}, including closed tabs and earlier sessions`}
       toolbar={
-        <div className="flex h-8 w-64 items-center gap-2 rounded-[var(--radius-control)] bg-raised px-2.5 ring-1 ring-line focus-within:ring-accent/60">
-          <Search size={13} className="shrink-0 text-text-faint" aria-hidden />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search history"
-            aria-label="Search history"
-            className="min-w-0 flex-1 bg-transparent text-tiny text-text outline-none placeholder:text-text-faint/80"
-          />
+        <div className="flex items-center gap-2">
+          {confirming ? (
+            <>
+              <span className="text-tiny text-text-dim">
+                Delete all {entries.length} {entries.length === 1 ? 'visit' : 'visits'}?
+              </span>
+              <Button
+                variant="danger"
+                size="sm"
+                title="Can't be undone. Open tabs keep their Back and Forward."
+                onClick={() => {
+                  setConfirming(false);
+                  void window.orbis.clearHistory();
+                }}
+              >
+                Clear history
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={entries.length === 0}
+              onClick={() => setConfirming(true)}
+            >
+              Clear history…
+            </Button>
+          )}
+          <div className="flex h-8 w-64 items-center gap-2 rounded-[var(--radius-control)] bg-raised px-2.5 ring-1 ring-line focus-within:ring-accent/60">
+            <Search size={13} className="shrink-0 text-text-faint" aria-hidden />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search history"
+              aria-label="Search history"
+              className="min-w-0 flex-1 bg-transparent text-tiny text-text outline-none placeholder:text-text-faint/80"
+            />
+          </div>
         </div>
       }
     >

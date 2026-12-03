@@ -14,6 +14,7 @@ import {
   isTabId,
   isUrlInput,
   type CommandReply,
+  type HistoryPayload,
   type StatePayload,
 } from '../shared/ipc';
 import type { LogRecord } from '../shared/types';
@@ -137,7 +138,16 @@ function reply(ok: boolean, reason?: string): CommandReply {
 
 function registerIpc(): void {
   ipcMain.handle(CHANNELS.getState, () => payload());
-  ipcMain.handle(CHANNELS.getHistory, () => history?.list() ?? []);
+  const historyPayload = (): HistoryPayload => ({
+    visits: history?.list() ?? [],
+    clearedBefore: history?.clearedBefore ?? 0,
+  });
+  ipcMain.handle(CHANNELS.getHistory, () => historyPayload());
+  ipcMain.handle(CHANNELS.clearHistory, () => {
+    history?.clear();
+    broadcast(); // pages that show history re-read it
+    return historyPayload();
+  });
 
   ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown) => {
     if (!isUrlInput(raw)) return reply(false, 'INVALID_URL');

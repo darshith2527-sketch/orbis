@@ -37,10 +37,15 @@ export const CLOSED_TAB = 'Closed tab';
  * still holds it — tab ids repeat across restarts, so a matching id alone
  * doesn't mean the same tab.
  */
-export function mergeVisits(visits: HistoryEntry[], state: BrowserState): EntryWithTab[] {
+export function mergeVisits(
+  visits: HistoryEntry[],
+  state: BrowserState,
+  clearedBefore = 0,
+): EntryWithTab[] {
   const byId = new Map<string, EntryWithTab>();
   for (const v of visits) byId.set(v.id, { ...v, tabTitle: CLOSED_TAB });
-  for (const e of allEntries(state)) byId.set(e.id, e);
+  // Open tabs keep cleared pages for Back and Forward, but history doesn't show them.
+  for (const e of allEntries(state)) if (e.visitedAt > clearedBefore) byId.set(e.id, e);
   return [...byId.values()].sort((a, b) => b.visitedAt - a.visitedAt);
 }
 
