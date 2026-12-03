@@ -33,7 +33,8 @@ export type Action =
   | { type: 'LOAD_STOPPED'; tabId: string }
   | { type: 'TAB_CREATED'; openerTabId?: string; activate?: boolean }
   | { type: 'TAB_SWITCHED'; tabId: string }
-  | { type: 'TAB_CLOSED'; tabId: string };
+  | { type: 'TAB_CLOSED'; tabId: string }
+  | { type: 'TAB_DUPLICATED'; tabId: string };
 
 export interface DispatchOutcome {
   state: BrowserState;
@@ -58,6 +59,7 @@ function actedTabOf(state: BrowserState, action: Action): string | null {
     case 'LOAD_STOPPED':
       return action.tabId;
     case 'TAB_CREATED':
+    case 'TAB_DUPLICATED':
       return null;
     default:
       return state.activeTabId;
@@ -102,7 +104,7 @@ export class BrowserEngine {
     const validation = validate(candidate, {
       previous: before,
       action: logName(action),
-      actedTabId: result.ok && action.type === 'TAB_CREATED'
+      actedTabId: result.ok && (action.type === 'TAB_CREATED' || action.type === 'TAB_DUPLICATED')
         ? (result.detail?.tabId as string | undefined) ?? null
         : actedTabId,
     });
@@ -165,6 +167,8 @@ export class BrowserEngine {
         return nav.updateTitle(state, { tabId: action.tabId, title: action.title });
       case 'LOAD_STOPPED':
         return nav.loadStopped(state, { tabId: action.tabId });
+      case 'TAB_DUPLICATED':
+        return tabsOps.duplicateTab(state, { tabId: action.tabId }, this.clock);
       case 'TAB_CREATED':
         return tabsOps.openTab(
           state,

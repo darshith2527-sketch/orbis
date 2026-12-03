@@ -20,6 +20,7 @@ export type ActionName =
   | 'forward'
   | 'toggle-bookmark'
   | 'close-tab'
+  | 'duplicate-tab'
   | 'toggle-sidebar'
   | 'toggle-inspector';
 
@@ -114,7 +115,10 @@ export function buildCommands({ state, bookmarks, visits, context }: CommandSour
     });
   }
 
-  for (const [d, title] of Object.entries(DESTINATION_TITLES) as [Exclude<Destination, 'web'>, string][]) {
+  for (const [d, title] of Object.entries(DESTINATION_TITLES) as [
+    Exclude<Destination, 'web'>,
+    string,
+  ][]) {
     commands.push({
       id: `page:${d}`,
       kind: 'page',
@@ -144,6 +148,7 @@ export function buildCommands({ state, bookmarks, visits, context }: CommandSour
       context.bookmarked ? 'Remove this page from Bookmarks' : 'Save this page to Bookmarks',
       '⌘D',
     );
+    action('duplicate-tab', 'Duplicate tab', 'Open a copy of this tab, with its history');
   }
   if (state.activeTabId) action('close-tab', 'Close tab', 'Close the current tab', '⌘W');
   action(
@@ -222,7 +227,9 @@ export function searchCommands(sources: CommandSources, query: string): Command[
 
   const ranked = all
     // An open tab or a bookmark already stands for that address.
-    .filter((c) => c.kind !== 'history' || (!openUrls.has(c.subtitle) && !bookmarkedUrls.has(c.subtitle)))
+    .filter(
+      (c) => c.kind !== 'history' || (!openUrls.has(c.subtitle) && !bookmarkedUrls.has(c.subtitle)),
+    )
     .map((c) => ({ c, s: scoreCommand(c, q) }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s)
@@ -230,7 +237,8 @@ export function searchCommands(sources: CommandSources, query: string): Command[
 
   const go = goCommand(q);
   if (!go) return ranked.slice(0, RESULT_LIMIT);
-  const strong = ranked.length > 0 && scoreCommand(ranked[0], q) >= 100 + KIND_BOOST[ranked[0].kind];
+  const strong =
+    ranked.length > 0 && scoreCommand(ranked[0], q) >= 100 + KIND_BOOST[ranked[0].kind];
   const list = strong ? [ranked[0], go, ...ranked.slice(1)] : [go, ...ranked];
   return list.slice(0, RESULT_LIMIT);
 }
@@ -242,7 +250,8 @@ export function goCommand(query: string): Command | null {
   return {
     id: 'go',
     kind: 'go',
-    title: resolved.kind === 'url' ? `Open ${resolved.url}` : `Search the web for “${query.trim()}”`,
+    title:
+      resolved.kind === 'url' ? `Open ${resolved.url}` : `Search the web for “${query.trim()}”`,
     subtitle: resolved.kind === 'url' ? 'Address' : 'Web search',
     effect: { type: 'navigate', url: query.trim() },
   };

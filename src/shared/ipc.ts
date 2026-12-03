@@ -40,6 +40,8 @@ export const CHANNELS = {
   newTab: 'orbis:new-tab',
   switchTab: 'orbis:switch-tab',
   closeTab: 'orbis:close-tab',
+  duplicateTab: 'orbis:duplicate-tab',
+  showTabMenu: 'orbis:show-tab-menu',
   setViewBounds: 'orbis:set-view-bounds',
   setViewSuppressed: 'orbis:set-view-suppressed',
   // main -> renderer, broadcast
@@ -47,6 +49,13 @@ export const CHANNELS = {
   shortcut: 'orbis:shortcut',
   permissionPrompts: 'orbis:permission-prompts',
 } as const;
+
+/**
+ * What the user picked in a tab's right-click menu. Copying the link is done
+ * in the main process; the rest the interface carries out, since it also
+ * decides which page is on screen.
+ */
+export type TabMenuChoice = 'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | null;
 
 export interface Rect {
   x: number;
@@ -138,7 +147,13 @@ export function isTitle(v: unknown): v is string {
 
 export function isClearDataRequest(v: unknown): v is ClearDataRequest {
   if (!isObj(v)) return false;
-  const keys: (keyof ClearDataRequest)[] = ['history', 'siteData', 'cache', 'bookmarks', 'permissions'];
+  const keys: (keyof ClearDataRequest)[] = [
+    'history',
+    'siteData',
+    'cache',
+    'bookmarks',
+    'permissions',
+  ];
   return (
     Object.keys(v).length === keys.length &&
     keys.every((k) => typeof v[k] === 'boolean') &&

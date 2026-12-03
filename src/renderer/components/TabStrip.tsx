@@ -16,12 +16,21 @@ interface Props {
   state: BrowserState;
   onSwitch: (tabId: string) => void;
   onClose: (tabId: string) => void;
+  /** The tab was right-clicked: show its menu. */
+  onMenu: (tabId: string) => void;
   onNew: () => void;
   /** The sidebar is collapsed, so the strip starts under the macOS window buttons. */
   clearTrafficLights?: boolean;
 }
 
-export function TabStrip({ state, onSwitch, onClose, onNew, clearTrafficLights = false }: Props) {
+export function TabStrip({
+  state,
+  onSwitch,
+  onClose,
+  onMenu,
+  onNew,
+  clearTrafficLights = false,
+}: Props) {
   const onlyOne = state.tabOrder.length === 1;
 
   return (
@@ -45,6 +54,10 @@ export function TabStrip({ state, onSwitch, onClose, onNew, clearTrafficLights =
             key={id}
             role="tab"
             aria-selected={active}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onMenu(id);
+            }}
             className={[
               'no-drag group relative flex h-[30px] min-w-[120px] max-w-[200px] shrink-0 items-center gap-2 px-2.5',
               'rounded-t-[8px] text-tiny',
@@ -99,7 +112,12 @@ export function TabStrip({ state, onSwitch, onClose, onNew, clearTrafficLights =
         );
       })}
 
-      <IconButton label="New tab" size="sm" onClick={onNew} className="no-drag mb-0.5 ml-1 shrink-0">
+      <IconButton
+        label="New tab"
+        size="sm"
+        onClick={onNew}
+        className="no-drag mb-0.5 ml-1 shrink-0"
+      >
         <Plus size={14} />
       </IconButton>
     </div>

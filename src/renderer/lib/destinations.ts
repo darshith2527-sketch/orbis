@@ -39,11 +39,40 @@ interface TabPosition {
  *
  * The Start page is drawn by the interface, not an entry in the engine's
  * history, so the engine alone would call this tab's first page the start of its
- * history and Back would do nothing. A tab opened by a link (it has an opener)
- * never showed the Start page, so Back stays off there, as in other browsers.
+ * history and Back would do nothing. A tab opened from another tab that is
+ * still open goes back to that tab instead (see canBackToOpener).
  */
-export function canBackToStart(tab: TabPosition | null, destination: Destination): boolean {
-  return destination === 'web' && !!tab && tab.currentIndex === 0 && !tab.openerTabId;
+export function canBackToStart(
+  tab: TabPosition | null,
+  destination: Destination,
+  openTabs: Record<string, unknown>,
+): boolean {
+  return (
+    destination === 'web' &&
+    !!tab &&
+    tab.currentIndex === 0 &&
+    !(tab.openerTabId && tab.openerTabId in openTabs)
+  );
+}
+
+/**
+ * Back from the first page of a tab a link opened closes it and returns to the
+ * tab that opened it, as Safari does: the link opened elsewhere, and Back
+ * undoes that. Only while the opener is still open; otherwise there is nothing
+ * to return to and Back goes to the Start page.
+ */
+export function canBackToOpener(
+  tab: TabPosition | null,
+  destination: Destination,
+  openTabs: Record<string, unknown>,
+): boolean {
+  return (
+    destination === 'web' &&
+    !!tab &&
+    tab.currentIndex === 0 &&
+    !!tab.openerTabId &&
+    tab.openerTabId in openTabs
+  );
 }
 
 /** Forward from the Start page returns to the page Back left, if the tab has one. */

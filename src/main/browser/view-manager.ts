@@ -1,5 +1,14 @@
-import { WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
+import {
+  clipboard,
+  Menu,
+  WebContentsView,
+  type BaseWindow,
+  type Rectangle,
+  type WebContents,
+} from 'electron';
 import { shortcutFor, type ShortcutKey } from '../../shared/shortcuts';
+import { resolveOmniboxInput } from '../../shared/omnibox';
+import { pageMenuItems, searchTextOf, type MenuItemOf, type PageMenuAction } from './context-menu';
 import type { BrowserEngine } from '../engine/dispatcher';
 import { CRASH_CODE_PREFIX, type Rect } from '../../shared/ipc';
 
@@ -36,7 +45,6 @@ export interface ViewManagerDeps {
  * out of reach of any page. `persist:` keeps it on disk across restarts.
  */
 export const WEB_PARTITION = 'persist:web';
-
 
 const SECURE_WEB_PREFERENCES = {
   // Web content is untrusted. None of these may be relaxed to make something
@@ -77,7 +85,9 @@ export class ViewManager {
     const existing = this.views.get(tabId);
     if (existing) return existing;
 
-    const view = new WebContentsView({ webPreferences: { ...SECURE_WEB_PREFERENCES } });
+    const view = new WebContentsView({
+      webPreferences: { ...SECURE_WEB_PREFERENCES },
+    });
     // White, as in every browser: a page that sets no background of its own
     // (most simple and older sites) assumes white and uses black text. The
     // app's dark chrome colour here made such pages unreadable.
@@ -135,7 +145,11 @@ export class ViewManager {
         return;
       }
       if (engine.getState().activeTabId !== tabId) return;
-      engine.dispatch({ type: 'NAVIGATED', url, navigationType: 'same-document' });
+      engine.dispatch({
+        type: 'NAVIGATED',
+        url,
+        navigationType: 'same-document',
+      });
       onStateChanged();
     });
 
@@ -209,25 +223,112 @@ export class ViewManager {
     // A target=_blank or window.open becomes a real tab of ours, with the
     // opener recorded — this is the data the Tab Relationship Map is built from.
     wc.setWindowOpenHandler(({ url }) => {
-      const { record } = engine.dispatch({ type: 'TAB_CREATED', openerTabId: tabId, activate: true });
-      const newTabId = record.detail?.tabId as string | undefined;
-      if (newTabId) {
-        this.ensureView(newTabId);
-        // Record the visit before loading, exactly as the address bar does.
-        // loadInTab marks the load as engine-caused, so its did-navigate is
-        // claimed and skipped — without this entry the new tab stayed empty.
-        // A URL the engine refuses (about:blank, javascript:) leaves the tab
-        // empty and unloaded rather than loading something history can't hold.
-        const nav = engine.dispatch({ type: 'NAVIGATED', url, navigationType: 'link' });
-        if (nav.record.outcome === 'OK') {
-          const tab = engine.getState().tabs[newTabId];
-          this.loadInTab(newTabId, tab.entries[tab.currentIndex].url);
-        }
-        this.showActive();
-      }
-      onStateChanged();
+      this.openInNewTab(tabId, url, true);
       return { action: 'deny' };
     });
+
+    // The right-click menu. Chromium shows none of its own in an embedded view.
+    wc.on('context-menu', (_e, params) => {
+      const tab = engine.getState().tabs[tabId];
+      const items = pageMenuItems({
+        linkURL: params.linkURL,
+        srcURL: params.srcURL,
+        mediaType: params.mediaType,
+        selectionText: params.selectionText,
+        isEditable: params.isEditable,
+        editFlags: params.editFlags,
+        canGoForward: !!tab && tab.currentIndex < tab.entries.length - 1,
+      });
+      void popupMenu(this.deps.window, items).then((action) => {
+        if (action) this.runPageAction(tabId, wc, action, params);
+      });
+    });
+  }
+
+  private runPageAction(
+    tabId: string,
+    wc: WebContents,
+    action: PageMenuAction,
+    params: Electron.ContextMenuParams,
+  ): void {
+    if (wc.isDestroyed()) return;
+    switch (action) {
+      case 'open-link':
+        // In the background, as browsers do: the reader stays on this page.
+        return this.openInNewTab(tabId, params.linkURL, false);
+      case 'open-image':
+        return this.openInNewTab(tabId, params.srcURL, true);
+      case 'copy-link':
+        void clipboard.writeText(params.linkURL);
+        return;
+      case 'copy-image-link':
+        void clipboard.writeText(params.srcURL);
+        return;
+      case 'search': {
+        const resolved = resolveOmniboxInput(searchTextOf(params.selectionText));
+        if (resolved) this.openInNewTab(tabId, resolved.url, true);
+        return;
+      }
+      case 'undo':
+        void wc.undo();
+        return;
+      case 'redo':
+        void wc.redo();
+        return;
+      case 'cut':
+        return wc.cut();
+      case 'copy':
+        return wc.copy();
+      case 'paste':
+        return wc.paste();
+      case 'select-all':
+        return wc.selectAll();
+      // Through the interface, so Back takes the same steps as the toolbar's
+      // (to the Start page, or back to the tab that opened this one).
+      case 'back':
+        return this.deps.onShortcut?.('[');
+      case 'forward':
+        return this.deps.onShortcut?.(']');
+      case 'reload':
+        return this.deps.onShortcut?.('r');
+    }
+  }
+
+  /**
+   * Open a URL in a new tab opened from `openerTabId`, recording the visit
+   * before loading it, exactly as the address bar does. loadInTab marks the
+   * load as engine-caused, so its did-navigate is claimed and skipped. A URL
+   * the engine refuses (about:blank, javascript:) leaves the tab empty and
+   * unloaded rather than loading something history can't hold.
+   *
+   * A background tab is made active just long enough to record its first
+   * visit (the engine records navigations on the active tab), then the opener
+   * is made active again.
+   */
+  openInNewTab(openerTabId: string, url: string, activate: boolean): void {
+    const { engine, onStateChanged } = this.deps;
+    const { record } = engine.dispatch({
+      type: 'TAB_CREATED',
+      openerTabId,
+      activate: true,
+    });
+    const newTabId = record.detail?.tabId as string | undefined;
+    if (!newTabId) return;
+    this.ensureView(newTabId);
+    const nav = engine.dispatch({
+      type: 'NAVIGATED',
+      url,
+      navigationType: 'link',
+    });
+    if (nav.record.outcome === 'OK') {
+      const tab = engine.getState().tabs[newTabId];
+      this.loadInTab(newTabId, tab.entries[tab.currentIndex].url);
+    }
+    if (!activate && engine.getState().tabs[openerTabId]) {
+      engine.dispatch({ type: 'TAB_SWITCHED', tabId: openerTabId });
+    }
+    this.showActive();
+    onStateChanged();
   }
 
   /**
@@ -327,4 +428,30 @@ function toRectangle(r: Rect): Rectangle {
     width: Math.round(r.width),
     height: Math.round(r.height),
   };
+}
+
+/**
+ * Show a native menu at the pointer and resolve with the chosen item's action,
+ * or null if it was dismissed.
+ */
+export function popupMenu<A extends string>(
+  window: BaseWindow,
+  items: readonly MenuItemOf<A>[],
+): Promise<A | null> {
+  return new Promise((resolve) => {
+    let chosen: A | null = null;
+    const menu = Menu.buildFromTemplate(
+      items.map((it) =>
+        it === 'separator'
+          ? { type: 'separator' as const }
+          : {
+              label: it.label,
+              enabled: it.enabled,
+              click: () => (chosen = it.action),
+            },
+      ),
+    );
+    // The click handler runs before the menu reports itself closed.
+    menu.popup({ window, callback: () => resolve(chosen) });
+  });
 }

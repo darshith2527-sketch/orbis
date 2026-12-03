@@ -85,3 +85,44 @@ export function closeTab(state: BrowserState, params: { tabId: string }): Action
     detail: { tabId: params.tabId, successorTabId: next.activeTabId },
   };
 }
+
+/**
+ * Duplicate a tab: a new tab, right of the original and active, holding a copy
+ * of the original's path and standing at the same place on it, so Back and
+ * Forward work in the copy exactly as they did in the original.
+ *
+ * The copy gets fresh entry ids (ids must stay unique across tabs) and marks
+ * each entry `copyOf` the visit it copies, so the copies are not counted as new
+ * visits. The original tab is not touched. The new tab records the original as
+ * its opener, which is what the Tab Relationship Map shows.
+ */
+export function duplicateTab(state: BrowserState, params: { tabId: string }, clock: Clock): ActionResult {
+  const source = state.tabs[params.tabId];
+  if (!source) return { ok: false, reason: 'NO_SUCH_TAB' };
+
+  const id = `tab-${state.nextTabSeq}`;
+  const next = cloneState(state);
+  const now = clock.now();
+
+  let seq = next.nextEntrySeq;
+  const entries = source.entries.map((e) => ({
+    ...e,
+    id: `entry-${seq++}`,
+    tabId: id,
+    copyOf: e.copyOf ?? e.id,
+  }));
+
+  next.tabs[id] = {
+    ...createTab(id, now, source.id),
+    title: source.title,
+    entries,
+    currentIndex: source.currentIndex,
+  };
+  next.nextTabSeq += 1;
+  next.nextEntrySeq = seq;
+  next.tabOrder.splice(next.tabOrder.indexOf(source.id) + 1, 0, id);
+  next.relationships.push({ parentTabId: source.id, childTabId: id, createdAt: now });
+  next.activeTabId = id;
+
+  return { ok: true, state: next, detail: { tabId: id, sourceTabId: source.id, entries: entries.length } };
+}

@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-04 (privacy and recovery)
+Last updated: 2026-12-04 (tab duplication, context menus, Back to the opening tab)
 
 ---
 
@@ -37,10 +37,10 @@ Last updated: 2026-12-04 (privacy and recovery)
 | ✅ | Open real websites | |
 | ✅ | Address bar and URL navigation | |
 | ✅ | Search queries from the address bar | `src/shared/omnibox.ts`; `localhost` and IP addresses default to http |
-| ✅ | Back, Forward | Back from a tab's first page returns to the Start page |
+| ✅ | Back, Forward | Back from a tab's first page returns to the Start page; on a tab a link opened, it closes the tab and returns to the one that opened it (as Safari does) |
 | ✅ | Reload, Stop | |
 | ✅ | New tabs, closing, switching | |
-| ⬜ | Tab duplication | |
+| ✅ | Tab duplication | Tab right-click menu or Command Center; copies the pages and the place in them; copies are not counted as new visits |
 | ✅ | Independent history per tab | Invariant I9 |
 | ✅ | Many simultaneous tabs | Behaviour tested; performance with many tabs not yet measured (Phase 6) |
 | ✅ | Forward history cut on a new navigation | Invariant I7 |
@@ -49,7 +49,7 @@ Last updated: 2026-12-04 (privacy and recovery)
 | ✅ | Browser crashes and unexpected closures | Session survives quit and relaunch; a crashed page shows "This page crashed" with Reload, other tabs unaffected; a crashed background tab reloads when opened. Verified by crashing a page |
 | ✅ | Action logging | Every action, contiguous sequence numbers |
 | ✅ | History consistency validation | 10 invariants checked after every action |
-| ✅ | Edge-case tests | 185 tests |
+| ✅ | Edge-case tests | 249 tests |
 
 ## Phase 3 — Professional browser interface
 
@@ -59,7 +59,7 @@ Last updated: 2026-12-04 (privacy and recovery)
 | 🟡 | Typography, spacing, colours, icons | Consistent in the redesigned views; older pages not fully restyled |
 | ✅ | Toolbar, address bar, tab strip, sidebar, start page | |
 | ✅ | Loading, error and empty states | |
-| ⬜ | Menus and context menus | No right-click menu on pages or tabs yet |
+| ✅ | Menus and context menus | Native right-click menus. Pages: links (open in a background tab, copy), images, selected text (copy, search the web), text fields (undo to select all), else Back/Forward/Reload. Tabs: Reload, Duplicate, Copy Link, Close, Close Other Tabs |
 | 🟡 | Dialogs and confirmation prompts | Inline two-step confirms (clear data, delete bookmark); permission bar |
 | ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘K ⌘[ ⌘] ⌘D, also while a web page has focus |
 | ✅ | Hover, focus and active states | |
@@ -224,10 +224,9 @@ feature. macOS first, as the checklist advises, then Windows and Linux.
 
 ## Build order from here
 
-1. Tab duplication and right-click menus for tabs and pages; Back on a tab opened by a link closes it and returns to the tab that opened it (as Safari does)
-2. Workspaces, then Tab Groups
-5. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
-4. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
-5. Auto-update, once signing is decided
-8. Split View, Focus Mode, AI Research Assistant
-7. Website and release
+1. Workspaces, then Tab Groups
+2. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
+3. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
+4. Auto-update, once signing is decided
+5. Split View, Focus Mode, AI Research Assistant
+6. Website and release

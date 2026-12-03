@@ -16,7 +16,8 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-const urls = (s: HistoryStore) => s.list().map((v) => v.url.replace('https://', '').replace(/\/$/, ''));
+const urls = (s: HistoryStore) =>
+  s.list().map((v) => v.url.replace('https://', '').replace(/\/$/, ''));
 
 describe('HistoryStore', () => {
   it('keeps visits from a closed tab', () => {
@@ -87,7 +88,14 @@ describe('HistoryStore', () => {
   });
 
   it('drops a malformed visit but keeps the rest', () => {
-    const good = { id: 'entry-1', tabId: 'tab-1', url: 'https://a.com/', title: 'A', visitedAt: 1, navigationType: 'link' };
+    const good = {
+      id: 'entry-1',
+      tabId: 'tab-1',
+      url: 'https://a.com/',
+      title: 'A',
+      visitedAt: 1,
+      navigationType: 'link',
+    };
     writeFileSync(file, JSON.stringify({ version: 1, visits: [good, { id: 'entry-2', url: 5 }] }));
     const store = new HistoryStore(file);
     store.load();
@@ -104,7 +112,10 @@ describe('fresh session after a restart', () => {
 
     // The session file is gone; the engine starts from scratch.
     const clock = fakeClock();
-    const fresh = new BrowserEngine(clock, seedCounters(createInitialState(clock), store.maxSeqs()));
+    const fresh = new BrowserEngine(
+      clock,
+      seedCounters(createInitialState(clock), store.maxSeqs()),
+    );
     fresh.dispatch({ type: 'NAVIGATED', url: 'https://new.com' });
     store.record(fresh.getState());
 
@@ -118,7 +129,14 @@ describe('mergeVisits', () => {
     const e = new BrowserEngine(fakeClock());
     e.dispatch({ type: 'NAVIGATED', url: 'https://live.com' });
     const archived = [
-      { id: 'entry-99', tabId: 'tab-1', url: 'https://gone.com/', title: 'Gone', visitedAt: 0, navigationType: 'link' as const },
+      {
+        id: 'entry-99',
+        tabId: 'tab-1',
+        url: 'https://gone.com/',
+        title: 'Gone',
+        visitedAt: 0,
+        navigationType: 'link' as const,
+      },
     ];
     const merged = mergeVisits(archived, e.getState());
     expect(merged.map((m) => [m.url, m.tabTitle])).toEqual([
@@ -170,3 +188,20 @@ describe('clearing history', () => {
 function activeEntryTime(e: BrowserEngine): number {
   return e.getState().tabs['tab-1'].entries[0].visitedAt;
 }
+
+describe('duplicated tabs', () => {
+  it('are not new visits: history keeps one visit per page actually opened', () => {
+    const store = new HistoryStore(file);
+    const e = new BrowserEngine(fakeClock());
+    e.dispatch({ type: 'NAVIGATED', url: 'https://a.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'https://b.com' });
+    e.dispatch({ type: 'TAB_DUPLICATED', tabId: e.getState().activeTabId! });
+    store.record(e.getState());
+    expect(urls(store)).toEqual(['b.com', 'a.com']);
+
+    // A page opened in the copy afterwards is a real visit.
+    e.dispatch({ type: 'NAVIGATED', url: 'https://c.com' });
+    store.record(e.getState());
+    expect(urls(store)).toEqual(['c.com', 'b.com', 'a.com']);
+  });
+});

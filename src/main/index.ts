@@ -1,9 +1,18 @@
-import { app, BaseWindow, ipcMain, session as electronSession, shell, WebContentsView } from 'electron';
+import {
+  app,
+  BaseWindow,
+  clipboard,
+  ipcMain,
+  session as electronSession,
+  shell,
+  WebContentsView,
+} from 'electron';
 import { join } from 'node:path';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
 import { activeTab, createInitialState, currentEntry } from './engine/state';
-import { ViewManager, WEB_PARTITION } from './browser/view-manager';
+import { popupMenu, ViewManager, WEB_PARTITION } from './browser/view-manager';
+import { tabMenuItems } from './browser/context-menu';
 import { PermissionGate } from './browser/permissions';
 import { PermissionStore, isWebOrigin } from './persistence/permissions';
 import { SessionStore } from './persistence/session';
@@ -24,6 +33,7 @@ import {
   type CommandReply,
   type HistoryPayload,
   type StatePayload,
+  type TabMenuChoice,
 } from '../shared/ipc';
 import type { LogRecord } from '../shared/types';
 import { resolveOmniboxInput } from '../shared/omnibox';
@@ -111,7 +121,10 @@ function createWindow(): void {
   // Counters start above every id in the visit archive, so a fresh session's
   // first entry can't overwrite an archived one with the same id.
   const restored = session?.load() ?? createInitialState(systemClock);
-  engine = new BrowserEngine(systemClock, history ? seedCounters(restored, history.maxSeqs()) : restored);
+  engine = new BrowserEngine(
+    systemClock,
+    history ? seedCounters(restored, history.maxSeqs()) : restored,
+  );
   views = new ViewManager({
     window,
     engine,
@@ -171,7 +184,9 @@ function createWindow(): void {
 
 /** Wrap a command so a refusal is a value, never an exception across IPC. */
 function reply(ok: boolean, reason?: string): CommandReply {
-  return ok ? { ok: true, payload: payload() } : { ok: false, reason: reason ?? 'REFUSED', payload: payload() };
+  return ok
+    ? { ok: true, payload: payload() }
+    : { ok: false, reason: reason ?? 'REFUSED', payload: payload() };
 }
 
 function registerIpc(): void {
@@ -320,6 +335,32 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
+  // A copy of a tab: same pages, same place in them, opened next to it.
+  ipcMain.handle(CHANNELS.duplicateTab, (_e, tabId: unknown) => {
+    if (!isTabId(tabId)) return reply(false, 'NO_SUCH_TAB');
+    const { record } = engine!.dispatch({ type: 'TAB_DUPLICATED', tabId });
+    lastRecord = record;
+    const id = record.detail?.tabId as string | undefined;
+    if (id) views!.ensureView(id); // loaded by showActive, as a restored tab is
+    syncAndBroadcast();
+    return reply(record.outcome === 'OK', record.reason);
+  });
+
+  // A tab's right-click menu, shown natively so it can extend over the page.
+  ipcMain.handle(CHANNELS.showTabMenu, async (_e, tabId: unknown): Promise<TabMenuChoice> => {
+    if (!isTabId(tabId) || !window) return null;
+    const state = engine!.getState();
+    const tab = state.tabs[tabId];
+    if (!tab) return null;
+    const page = tab.currentIndex >= 0 ? tab.entries[tab.currentIndex] : null;
+    const choice = await popupMenu(
+      window,
+      tabMenuItems({ hasPage: !!page, tabCount: state.tabOrder.length }),
+    );
+    if (choice === 'copy-link' && page) clipboard.writeText(page.url);
+    return choice;
+  });
+
   // Internal ORBIS pages need the native webpage view out of the way; it
   // cannot be covered by DOM, so it is hidden explicitly.
   ipcMain.handle(CHANNELS.setViewSuppressed, (_e, value: unknown) => {
@@ -359,7 +400,9 @@ app.whenReady().then(() => {
   permissionStore = new PermissionStore(join(app.getPath('userData'), 'permissions.json'));
   permissionStore.load();
   // The ORBIS interface itself never needs a camera, location or the like.
-  electronSession.defaultSession.setPermissionRequestHandler((_wc, _p, callback) => callback(false));
+  electronSession.defaultSession.setPermissionRequestHandler((_wc, _p, callback) =>
+    callback(false),
+  );
   registerIpc();
   createWindow();
 

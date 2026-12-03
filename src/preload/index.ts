@@ -9,6 +9,7 @@ import {
   type HistoryPayload,
   type Rect,
   type StatePayload,
+  type TabMenuChoice,
 } from '../shared/ipc';
 
 /**
@@ -62,8 +63,13 @@ const api = {
   stop: (): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.stop),
   newTab: (openerTabId?: string): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.newTab, openerTabId),
-  switchTab: (tabId: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.switchTab, tabId),
+  switchTab: (tabId: string): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.switchTab, tabId),
   closeTab: (tabId: string): Promise<CommandReply> => ipcRenderer.invoke(CHANNELS.closeTab, tabId),
+  duplicateTab: (tabId: string): Promise<CommandReply> =>
+    ipcRenderer.invoke(CHANNELS.duplicateTab, tabId),
+  showTabMenu: (tabId: string): Promise<TabMenuChoice> =>
+    ipcRenderer.invoke(CHANNELS.showTabMenu, tabId),
   setViewBounds: (rect: Rect): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewBounds, rect),
   setViewSuppressed: (value: boolean): Promise<CommandReply> =>

@@ -180,3 +180,88 @@ describe('switching and closing', () => {
     expect(e.getState().relationships).toHaveLength(0);
   });
 });
+
+describe('duplicating a tab', () => {
+  const setup = () => {
+    const e = engine();
+    e.dispatch({ type: 'NAVIGATED', url: 'https://a.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'https://b.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'https://c.com' });
+    e.dispatch({ type: 'BACK' });
+    const source = e.getState().activeTabId!;
+    e.dispatch({ type: 'TAB_CREATED' }); // a tab after it, so the copy's place shows
+    e.dispatch({ type: 'TAB_SWITCHED', tabId: source });
+    return { e, source };
+  };
+
+  it('copies the pages and the place in them, next to the original, and shows the copy', () => {
+    const { e, source } = setup();
+    const { record } = e.dispatch({ type: 'TAB_DUPLICATED', tabId: source });
+    expect(record.outcome).toBe('OK');
+    const id = record.detail!.tabId as string;
+    const s = e.getState();
+    const copy = s.tabs[id];
+
+    expect(s.activeTabId).toBe(id);
+    expect(s.tabOrder.indexOf(id)).toBe(s.tabOrder.indexOf(source) + 1);
+    expect(copy.entries.map((x) => x.url)).toEqual(s.tabs[source].entries.map((x) => x.url));
+    expect(copy.currentIndex).toBe(1);
+    expect(copy.title).toBe(s.tabs[source].title);
+    expect(copy.openerTabId).toBe(source);
+  });
+
+  it('gives the copies their own ids, marked as copies of the originals', () => {
+    const { e, source } = setup();
+    const id = e.dispatch({ type: 'TAB_DUPLICATED', tabId: source }).record.detail!.tabId as string;
+    const s = e.getState();
+    const originals = s.tabs[source].entries;
+    const all = Object.values(s.tabs).flatMap((t) => t.entries.map((x) => x.id));
+
+    expect(new Set(all).size).toBe(all.length);
+    s.tabs[id].entries.forEach((x, i) => {
+      expect(x.tabId).toBe(id);
+      expect(x.copyOf).toBe(originals[i].id);
+    });
+  });
+
+  it('keeps the two histories apart: Back in the copy leaves the original alone', () => {
+    const { e, source } = setup();
+    const id = e.dispatch({ type: 'TAB_DUPLICATED', tabId: source }).record.detail!.tabId as string;
+    e.dispatch({ type: 'NAVIGATED', url: 'https://d.com' });
+
+    expect(e.getState().tabs[id].entries.map((x) => x.url)).toEqual([
+      'https://a.com/',
+      'https://b.com/',
+      'https://d.com/',
+    ]);
+    expect(e.getState().tabs[source].entries).toHaveLength(3);
+    expect(e.getState().tabs[source].currentIndex).toBe(1);
+    expect(e.getState().tabs[id].entries[2].copyOf).toBeUndefined();
+  });
+
+  it('a copy of a copy points at the first original', () => {
+    const { e, source } = setup();
+    const first = e.dispatch({ type: 'TAB_DUPLICATED', tabId: source }).record.detail!
+      .tabId as string;
+    const second = e.dispatch({ type: 'TAB_DUPLICATED', tabId: first }).record.detail!
+      .tabId as string;
+    const s = e.getState();
+    expect(s.tabs[second].entries[0].copyOf).toBe(s.tabs[source].entries[0].id);
+  });
+
+  it('copies a tab with no page yet as another empty tab', () => {
+    const e = engine();
+    const blank = e.getState().activeTabId!;
+    const id = e.dispatch({ type: 'TAB_DUPLICATED', tabId: blank }).record.detail!.tabId as string;
+    expect(e.getState().tabs[id].currentIndex).toBe(-1);
+    expect(e.getState().tabs[id].entries).toHaveLength(0);
+  });
+
+  it('refuses a tab that does not exist, changing nothing', () => {
+    const e = engine();
+    const before = e.getState().tabOrder.length;
+    const { record } = e.dispatch({ type: 'TAB_DUPLICATED', tabId: 'tab-999' });
+    expect(record.outcome).not.toBe('OK');
+    expect(e.getState().tabOrder).toHaveLength(before);
+  });
+});

@@ -19,6 +19,7 @@ import { TabMapPage } from './pages/TabMapPage';
 import { InsightsPage } from './pages/InsightsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import {
+  canBackToOpener,
   canBackToStart,
   canForwardFromStart,
   isInternal,
@@ -90,14 +91,24 @@ export function App() {
 
   // Back and Forward step between a tab's first page and the Start page it was
   // opened from. That step is interface-only: the engine's history is unchanged.
+  // On the first page of a tab a link opened, Back closes it and returns to the
+  // tab that opened it, as Safari does.
+  const tabs = state?.tabs;
   const goBack = useCallback(() => {
-    if (canBackToStart(activeTab, destination)) {
+    if (activeTab && tabs && canBackToOpener(activeTab, destination, tabs)) {
+      const closing = activeTab.id;
+      void run(() => window.orbis.switchTab(activeTab.openerTabId!)).then((r) => {
+        if (r.ok) void run(() => window.orbis.closeTab(closing));
+      });
+      return;
+    }
+    if (canBackToStart(activeTab, destination, tabs ?? {})) {
       setDestination('start');
       return;
     }
     void run(() => window.orbis.back());
     setDestination('web');
-  }, [activeTab, destination, run]);
+  }, [activeTab, tabs, destination, run]);
 
   const goForward = useCallback(() => {
     if (canForwardFromStart(activeTab, destination)) {
@@ -179,7 +190,9 @@ export function App() {
   }
 
   const canBack =
-    (!!activeTab && activeTab.currentIndex > 0) || canBackToStart(activeTab, destination);
+    (!!activeTab && activeTab.currentIndex > 0) ||
+    canBackToStart(activeTab, destination, state.tabs) ||
+    canBackToOpener(activeTab, destination, state.tabs);
   const canForward =
     (!!activeTab &&
       activeTab.currentIndex >= 0 &&
@@ -203,6 +216,33 @@ export function App() {
     });
   };
   toggleBookmarkRef.current = toggleBookmark;
+
+  // A tab's right-click menu. The main process shows it and copies links; the
+  // rest is carried out here, where the page on screen is decided.
+  const showTabMenu = async (tabId: string) => {
+    const choice = await window.orbis.showTabMenu(tabId);
+    switch (choice) {
+      case 'reload':
+        if (tabId !== state.activeTabId) await run(() => window.orbis.switchTab(tabId));
+        void run(() => window.orbis.reload());
+        setDestination('web');
+        return;
+      case 'duplicate': {
+        const reply = await run(() => window.orbis.duplicateTab(tabId));
+        if (reply.ok) setDestination('web');
+        return;
+      }
+      case 'close':
+        void run(() => window.orbis.closeTab(tabId));
+        return;
+      case 'close-others':
+        for (const id of state.tabOrder) {
+          if (id !== tabId) await run(() => window.orbis.closeTab(id));
+        }
+        void run(() => window.orbis.switchTab(tabId));
+        return;
+    }
+  };
 
   const runCommand = (c: Command) => {
     const fx = c.effect;
@@ -234,6 +274,13 @@ export function App() {
             return;
           case 'toggle-bookmark':
             toggleBookmark();
+            return;
+          case 'duplicate-tab':
+            if (state.activeTabId) {
+              void run(() => window.orbis.duplicateTab(state.activeTabId!)).then((r) => {
+                if (r.ok) setDestination('web');
+              });
+            }
             return;
           case 'close-tab':
             if (state.activeTabId) void run(() => window.orbis.closeTab(state.activeTabId!));
@@ -267,6 +314,7 @@ export function App() {
             setDestination('web');
           }}
           onClose={(id) => void run(() => window.orbis.closeTab(id))}
+          onMenu={(id) => void showTabMenu(id)}
           onNew={() => {
             void run(() => window.orbis.newTab());
             setDestination('start');

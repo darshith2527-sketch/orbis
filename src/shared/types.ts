@@ -54,6 +54,11 @@ export interface HistoryEntry {
   title: string;
   visitedAt: number;
   navigationType: NavigationType;
+  /**
+   * Set on an entry copied into a duplicated tab: the id of the visit it copies.
+   * A copy is not a new visit, so history and insights skip it.
+   */
+  copyOf?: string;
 }
 
 /**
@@ -101,6 +106,7 @@ export type ActionType =
   | 'TAB_CREATED'
   | 'TAB_SWITCHED'
   | 'TAB_CLOSED'
+  | 'TAB_DUPLICATED'
   | 'TITLE_UPDATED'
   | 'LOAD_STOPPED';
 

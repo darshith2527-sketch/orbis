@@ -68,7 +68,7 @@ export class HistoryStore {
     let changed = false;
     for (const tab of Object.values(state.tabs)) {
       for (const e of tab.entries) {
-        if (e.visitedAt <= this.cleared) continue;
+        if (e.visitedAt <= this.cleared || e.copyOf) continue;
         const known = this.visits.get(e.id);
         if (
           known &&

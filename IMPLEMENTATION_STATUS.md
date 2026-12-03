@@ -1,6 +1,6 @@
 # ORBIS — implementation status
 
-Last updated: 2026-12-03 (UI redesign)
+Last updated: 2026-12-04 (tabs and context menus)
 
 ## Verified
 
@@ -279,3 +279,33 @@ Also fixed: the Settings switches drew their knob outside the track; Settings no
 nothing is saved between launches.
 
 226 tests.
+
+## Tabs and context menus — 2026-12-04
+
+**Back to the opening tab.** On the first page of a tab a link opened (`target=_blank`, "Open
+Link in New Tab"), Back closes the tab and returns to the one that opened it, as Safari does. If
+that tab has since been closed, Back goes to the Start page instead. Verified live: a
+`target=_blank` link opened a tab; Back closed it and showed the opener's page.
+
+**Duplicate a tab** (tab right-click menu, or Command Center → Duplicate tab). The copy has the
+same pages and the same place in them, opens next to the original and is shown. Its Back and
+Forward are its own (invariant I9 holds: entries get new ids). Copied entries carry `copyOf`, so
+History and Insights do not count them as new visits; a page opened in the copy afterwards is a
+real visit. Verified live: duplicated a tab at the first of two pages, Forward in the copy loaded
+the second, the original was unchanged, History gained nothing.
+
+**Right-click menus**, native (`src/main/browser/context-menu.ts` decides the items, tested
+without Electron):
+
+- On a page: a link gets Open Link in New Tab (in the background) and Copy Link Address; an
+  image, Open Image in New Tab and Copy Image Address; selected text, Copy and Search the Web;
+  a text field, Undo, Redo, Cut, Copy, Paste, Select All (enabled as the page allows). Otherwise
+  Back, Forward (off when there is nothing ahead) and Reload, which take the same steps as the
+  toolbar buttons. Only http(s) links and images are offered.
+- On a tab: Reload, Duplicate, Copy Link (tabs with a page), Close Tab, Close Other Tabs (off on
+  the last tab).
+
+Verified live: Open Link in New Tab opened a background tab with the opener recorded; tab menu
+Duplicate and Close Other Tabs.
+
+249 tests.

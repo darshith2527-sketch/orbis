@@ -21,7 +21,8 @@ export function allEntries(state: BrowserState): EntryWithTab[] {
   for (const tabId of state.tabOrder) {
     const tab = state.tabs[tabId];
     if (!tab) continue;
-    for (const entry of tab.entries) out.push({ ...entry, tabTitle: tab.title });
+    // A duplicated tab's copied entries are not visits of their own.
+    for (const entry of tab.entries) if (!entry.copyOf) out.push({ ...entry, tabTitle: tab.title });
   }
   return out.sort((a, b) => b.visitedAt - a.visitedAt);
 }
