@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-03 (bookmarks)
+Last updated: 2026-12-03 (Command Center)
 
 ---
 
@@ -36,7 +36,7 @@ Last updated: 2026-12-03 (bookmarks)
 | ✅ | Launch the browser | Dev and packaged macOS build |
 | ✅ | Open real websites | |
 | ✅ | Address bar and URL navigation | |
-| ✅ | Search queries from the address bar | `src/shared/omnibox.ts` |
+| ✅ | Search queries from the address bar | `src/shared/omnibox.ts`; `localhost` and IP addresses default to http |
 | ✅ | Back, Forward | Back from a tab's first page returns to the Start page |
 | ✅ | Reload, Stop | |
 | ✅ | New tabs, closing, switching | |
@@ -61,7 +61,7 @@ Last updated: 2026-12-03 (bookmarks)
 | ✅ | Loading, error and empty states | |
 | ⬜ | Menus and context menus | No right-click menu on pages or tabs yet |
 | 🟡 | Dialogs and confirmation prompts | Inline two-step confirms (clear history, delete bookmark) |
-| ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘[ ⌘] ⌘D — only while ORBIS's own UI has focus, not inside a web page |
+| ✅ | Keyboard shortcuts | ⌘T ⌘W ⌘R ⌘L ⌘K ⌘[ ⌘] ⌘D, also while a web page has focus |
 | ✅ | Hover, focus and active states | |
 | 🟡 | Animations | Minimal |
 | 🟡 | Different window sizes | Minimum 900×600; not walked through by hand |
@@ -75,11 +75,11 @@ Last updated: 2026-12-03 (bookmarks)
 | 🟡 | 1. Visual History Map | Graph of the tab's path; opens a page on click. No zoom or pan yet |
 | ⬜ | 2. Workspaces | |
 | ⬜ | 3. Smart Tab Groups | |
-| ⬜ | 4. Universal Command Center (⌘K) | Next: can now search tabs, history and bookmarks |
-| 🟡 | 5. Session Time Machine | Restores the last session only; no browsable snapshots |
+| ✅ | 4. Universal Command Center (⌘K) | Searches open tabs, bookmarks, history, ORBIS pages and actions; opens typed addresses and web searches; keyboard-first. Verified with real key presses |
+| 🟡 | 4. Session Time Machine | Restores the last session only; no browsable snapshots |
 | ⬜ 👤 | 6. AI Research Assistant | Needs your choice of AI provider, and who pays for usage |
 | ✅ | 7. Tab Relationship Map | Tracks openers, draws them, switches to a tab on click |
-| ⬜ | 8. Split View | |
+| ⬜ | 7. Split View | |
 | 🟡 | 9. Browsing Insights | Real counts and daily chart. No date-range filter. Time-on-site is deliberately not tracked |
 | ⬜ | 10. Focus Mode | |
 
@@ -113,7 +113,7 @@ delete, saved across restarts. Verified in the running app.
 | ✅ | Persistence, restart and session recovery | |
 | ✅ | Invalid URLs and network failures | |
 | 👤 | Websites with different layouts and technologies | Manual pass on your Mac |
-| 🟡 | Keyboard shortcuts | ⌘D checked in the running app; others not |
+| 🟡 | Keyboard shortcuts | ⌘K, ⌘L and ⌘D checked inside a web page with real key presses (Linux); not yet on macOS |
 | ⬜ | Large numbers of tabs, long sessions | |
 | ⬜ | Memory, CPU, startup time | |
 | ⬜ | Window resizing and display scaling | |
@@ -224,12 +224,11 @@ feature. macOS first, as the checklist advises, then Windows and Linux.
 
 ## Build order from here
 
-1. Command Center (⌘K): tabs, history, bookmarks, ORBIS pages and actions
-2. Clear cache and cookies; "delete all my data"; crashed-page recovery; website permission prompts
-3. Tab duplication and right-click menus for tabs and pages
-4. Workspaces, then Tab Groups
+1. Clear cache and cookies; "delete all my data"; crashed-page recovery; website permission prompts
+2. Tab duplication and right-click menus for tabs and pages
+3. Workspaces, then Tab Groups
 5. Session Time Machine snapshots; Visual History zoom and pan; Insights date ranges
-6. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
-7. Auto-update, once signing is decided
+5. App icon, Linux build, CI on GitHub Actions (tests + Windows/Linux builds)
+6. Auto-update, once signing is decided
 8. Split View, Focus Mode, AI Research Assistant
-9. Website and release
+8. Website and release

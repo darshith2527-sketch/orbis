@@ -44,7 +44,9 @@ const HOSTNAME = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9-]+)*\
  *     treated as a search rather than loaded, so a pasted `javascript:` payload
  *     cannot be executed by pressing Enter.
  *  4. localhost, an IPv4 address, or something shaped like host.tld is an
- *     address, with https:// assumed.
+ *     address. https:// is assumed for a host.tld; http:// for localhost and
+ *     IP addresses, which are almost always local servers without TLS, as
+ *     other browsers assume.
  *  5. Everything else is a search. A bare word like `youtube` lands here.
  */
 export function resolveOmniboxInput(raw: string): OmniboxResult | null {
@@ -71,7 +73,10 @@ export function resolveOmniboxInput(raw: string): OmniboxResult | null {
     return { kind: 'search', url: SEARCH_PROVIDER.queryUrl(input), input };
   }
 
-  if (LOCALHOST.test(input) || IPV4.test(input) || HOSTNAME.test(input)) {
+  if (LOCALHOST.test(input) || IPV4.test(input)) {
+    return { kind: 'url', url: `http://${input}`, input };
+  }
+  if (HOSTNAME.test(input)) {
     return { kind: 'url', url: `https://${input}`, input };
   }
 

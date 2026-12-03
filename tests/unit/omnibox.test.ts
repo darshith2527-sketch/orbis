@@ -80,3 +80,18 @@ describe('whatever it resolves to, the engine will accept', () => {
     },
   );
 });
+
+describe('scheme assumed for a typed address', () => {
+  it('uses http for localhost and IP addresses, which are local servers', () => {
+    expect(resolveOmniboxInput('localhost:5173')?.url).toBe('http://localhost:5173');
+    expect(resolveOmniboxInput('127.0.0.1:8080/x')?.url).toBe('http://127.0.0.1:8080/x');
+  });
+
+  it('uses https for everything else', () => {
+    expect(resolveOmniboxInput('example.com')?.url).toBe('https://example.com');
+  });
+
+  it('keeps a scheme the user typed', () => {
+    expect(resolveOmniboxInput('https://localhost:8443')?.url).toBe('https://localhost:8443');
+  });
+});

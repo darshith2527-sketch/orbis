@@ -32,6 +32,7 @@ export const CHANNELS = {
   setViewSuppressed: 'orbis:set-view-suppressed',
   // main -> renderer, broadcast
   stateChanged: 'orbis:state-changed',
+  shortcut: 'orbis:shortcut',
 } as const;
 
 export interface Rect {

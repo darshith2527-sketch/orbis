@@ -11,6 +11,8 @@ import { StartPage } from './pages/StartPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { BookmarksPage } from './pages/BookmarksPage';
 import { useBookmarks } from './lib/useBookmarks';
+import { CommandCenter } from './components/CommandCenter';
+import type { Command } from './lib/commands';
 import { VisualHistoryPage } from './pages/VisualHistoryPage';
 import { TabMapPage } from './pages/TabMapPage';
 import { InsightsPage } from './pages/InsightsPage';
@@ -37,6 +39,7 @@ export function App() {
   const [destination, setDestination] = useState<Destination>('start');
   const [sidebarCollapsed, setSidebarCollapsed] = usePref('orbis.sidebarCollapsed', false);
   const [inspectorOpen, setInspectorOpen] = usePref('orbis.inspectorOpen', true);
+  const [commandOpen, setCommandOpen] = useState(false);
   const errorTimer = useRef<number | null>(null);
   const { bookmarks, apply: applyBookmarks } = useBookmarks(state);
   // Cmd/Ctrl+D needs the latest toggle, which is built after the early return below.
@@ -109,8 +112,9 @@ export function App() {
   // panel PageArea draws underneath.
   const loadError = activeTab?.loadError ?? null;
   useEffect(() => {
-    void window.orbis.setViewSuppressed(isInternal(destination) || !!loadError);
-  }, [destination, loadError]);
+    // The Command Center is DOM too, so the page is hidden while it is open.
+    void window.orbis.setViewSuppressed(isInternal(destination) || !!loadError || commandOpen);
+  }, [destination, loadError, commandOpen]);
 
   // Keyboard shortcuts. Cmd/Ctrl+L lives in the Toolbar, next to the input it
   // focuses.
@@ -129,6 +133,9 @@ export function App() {
       } else if (key === 'r') {
         e.preventDefault();
         void run(() => window.orbis.reload());
+      } else if (key === 'k') {
+        e.preventDefault();
+        setCommandOpen((o) => !o);
       } else if (key === 'd') {
         e.preventDefault();
         toggleBookmarkRef.current?.();
@@ -143,6 +150,17 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [run, state?.activeTabId, goBack, goForward]);
+
+  // A shortcut pressed inside a web page arrives from the main process. It is
+  // replayed as the key press it was, so the handlers above (and the Toolbar's
+  // Cmd/Ctrl+L) treat it exactly like one pressed in the interface.
+  useEffect(
+    () =>
+      window.orbis.onShortcut((key) => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, metaKey: true, ctrlKey: true }));
+      }),
+    [],
+  );
 
   if (!state) {
     return (
@@ -177,6 +195,50 @@ export function App() {
     });
   };
   toggleBookmarkRef.current = toggleBookmark;
+
+  const runCommand = (c: Command) => {
+    const fx = c.effect;
+    switch (fx.type) {
+      case 'navigate':
+        void navigate(fx.url);
+        return;
+      case 'switch-tab':
+        void run(() => window.orbis.switchTab(fx.tabId));
+        setDestination('web');
+        return;
+      case 'destination':
+        setDestination(fx.destination);
+        return;
+      case 'action':
+        switch (fx.action) {
+          case 'new-tab':
+            void run(() => window.orbis.newTab());
+            setDestination('start');
+            return;
+          case 'reload':
+            void run(() => window.orbis.reload());
+            return;
+          case 'back':
+            goBack();
+            return;
+          case 'forward':
+            goForward();
+            return;
+          case 'toggle-bookmark':
+            toggleBookmark();
+            return;
+          case 'close-tab':
+            if (state.activeTabId) void run(() => window.orbis.closeTab(state.activeTabId!));
+            return;
+          case 'toggle-sidebar':
+            setSidebarCollapsed((v) => !v);
+            return;
+          case 'toggle-inspector':
+            setInspectorOpen((v) => !v);
+            return;
+        }
+    }
+  };
 
   return (
     <div className="flex h-full bg-bg">
@@ -215,6 +277,7 @@ export function App() {
               showingInternalPage={isInternal(destination)}
               bookmarked={savable ? !!savedAs : null}
               onToggleBookmark={toggleBookmark}
+              onOpenCommand={() => setCommandOpen(true)}
               onBack={goBack}
               onForward={goForward}
               onReload={() => void run(() => window.orbis.reload())}
@@ -252,7 +315,12 @@ export function App() {
             {isInternal(destination) && (
               <div className="absolute inset-0 overflow-hidden bg-bg">
                 {destination === 'start' && (
-                  <StartPage state={state} onNavigate={(u) => void navigate(u)} onGo={setDestination} />
+                  <StartPage
+                    state={state}
+                    onNavigate={(u) => void navigate(u)}
+                    onGo={setDestination}
+                    onOpenCommand={() => setCommandOpen(true)}
+                  />
                 )}
                 {destination === 'history' && (
                   <HistoryPage state={state} onOpen={(u) => void navigate(u)} />
@@ -289,6 +357,23 @@ export function App() {
               </div>
             )}
           </main>
+
+          {commandOpen && (
+            <CommandCenter
+              state={state}
+              bookmarks={bookmarks}
+              context={{
+                canBack,
+                canForward,
+                hasPage: !!savable,
+                bookmarked: !!savedAs,
+                sidebarCollapsed,
+                inspectorOpen,
+              }}
+              onRun={runCommand}
+              onClose={() => setCommandOpen(false)}
+            />
+          )}
 
           {inspectorOpen && (
             <Inspector

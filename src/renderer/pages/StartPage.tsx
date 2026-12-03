@@ -3,6 +3,7 @@ import {
   BarChart3,
   ChevronRight,
   Clock,
+  Command,
   GitBranch,
   History,
   Plus,
@@ -47,10 +48,12 @@ export function StartPage({
   state,
   onNavigate,
   onGo,
+  onOpenCommand,
 }: {
   state: BrowserState;
   onNavigate: (url: string) => void;
   onGo: (d: Destination) => void;
+  onOpenCommand: () => void;
 }) {
   const [value, setValue] = useState('');
   const entries = useVisits(state);
@@ -110,6 +113,12 @@ export function StartPage({
         <div className="mt-12 grid w-full gap-5 lg:grid-cols-[1fr_1.35fr_1.05fr]">
           <Card icon={<Zap size={18} className="text-accent-soft" />} title="Quick Access">
             <div className="space-y-1.5">
+              <QuickRow
+                icon={<Command size={17} />}
+                label="Open Command Center"
+                kbd="⌘K"
+                onClick={onOpenCommand}
+              />
               <QuickRow
                 icon={<SquarePlus size={17} />}
                 label="New tab"

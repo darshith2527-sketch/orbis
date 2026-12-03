@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { ShortcutKey } from '../shared/shortcuts';
 import {
   CHANNELS,
   type BookmarksPayload,
@@ -46,6 +47,13 @@ const api = {
     ipcRenderer.invoke(CHANNELS.setViewBounds, rect),
   setViewSuppressed: (value: boolean): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewSuppressed, value),
+
+  /** Subscribe to ORBIS shortcuts pressed while a web page had focus. */
+  onShortcut: (handler: (key: ShortcutKey) => void): (() => void) => {
+    const listener = (_e: unknown, key: ShortcutKey) => handler(key);
+    ipcRenderer.on(CHANNELS.shortcut, listener);
+    return () => ipcRenderer.removeListener(CHANNELS.shortcut, listener);
+  },
 
   /** Subscribe to state pushes. Returns an unsubscribe function. */
   onStateChanged: (handler: (payload: StatePayload) => void): (() => void) => {

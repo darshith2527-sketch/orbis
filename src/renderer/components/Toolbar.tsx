@@ -1,4 +1,15 @@
-import { ArrowLeft, ArrowRight, Lock, Plus, RotateCw, Search, ShieldAlert, Star, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Command,
+  Lock,
+  Plus,
+  RotateCw,
+  Search,
+  ShieldAlert,
+  Star,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { IconButton } from './ui';
 
@@ -28,6 +39,7 @@ interface Props {
   /** Whether the page in the address bar is bookmarked; null when there is no web page to save. */
   bookmarked: boolean | null;
   onToggleBookmark: () => void;
+  onOpenCommand: () => void;
   onBack: () => void;
   onForward: () => void;
   onReload: () => void;
@@ -46,6 +58,7 @@ export function Toolbar({
   showingInternalPage,
   bookmarked,
   onToggleBookmark,
+  onOpenCommand,
   onBack,
   onForward,
   onReload,
@@ -187,6 +200,16 @@ export function Toolbar({
             className={bookmarked ? 'fill-accent text-accent' : undefined}
           />
         </IconButton>
+        <button
+          type="button"
+          onClick={onOpenCommand}
+          title="Command Center: search tabs, bookmarks, history and actions"
+          className="hidden h-8 shrink-0 items-center gap-2 rounded-full bg-raised px-3 text-tiny text-text-dim ring-1 ring-line hover:text-text hover:ring-line-strong md:flex"
+        >
+          <Command size={13} />
+          Command
+          <kbd className="text-micro text-text-faint">⌘K</kbd>
+        </button>
         <IconButton label="New tab" onClick={onNewTab}>
           <Plus size={16} />
         </IconButton>

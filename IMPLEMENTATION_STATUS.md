@@ -138,6 +138,27 @@ disk. Back from a tab's first page returned to the Start page in the same run. 1
 
 The full checklist, item by item, is in `ROADMAP.md`.
 
+## Command Center — 2026-12-03
+
+Cmd/Ctrl+K, the Command button in the toolbar, or Quick Access on the Start page opens one search
+box over open tabs, bookmarks, history (one result per address), ORBIS pages and actions (new tab,
+back, forward, reload, bookmark, close tab, sidebar, inspector). Actions that make no sense right
+now are not offered. What was typed can be opened as an address or a web search; that result leads
+unless something matches the start of its title. ↑/↓, Enter, Esc. Ranking is a pure function
+(`src/renderer/lib/commands.ts`) with its own tests.
+
+Shortcuts now work while a web page has focus: the main process takes Cmd/Ctrl + T W R L D K [ ]
+from the page (`before-input-event`) and hands them to the interface, which replays them. Every
+other key, including copy and paste, still goes to the page.
+
+Also fixed: a typed `localhost:…` or IP address opened as https, which local servers rarely serve;
+it now opens as http.
+
+Verified in the running app on Linux with real key presses (xdotool on a virtual display): Ctrl+K
+inside a web page opened the Command Center with its search focused; a typed address opened;
+searching history, ↓ and Enter opened the page; Ctrl+D inside the page bookmarked it; Ctrl+L inside
+the page focused the address bar. 207 tests.
+
 ## Packaged macOS build — 2026-12-03
 
 `npm run dist:mac` builds with electron-vite, then electron-builder 26 writes

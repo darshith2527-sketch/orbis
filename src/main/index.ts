@@ -23,6 +23,7 @@ import {
 } from '../shared/ipc';
 import type { LogRecord } from '../shared/types';
 import { resolveOmniboxInput } from '../shared/omnibox';
+import { FOCUSING_SHORTCUTS } from '../shared/shortcuts';
 
 /**
  * ORBIS main process.
@@ -100,7 +101,18 @@ function createWindow(): void {
   // first entry can't overwrite an archived one with the same id.
   const restored = session?.load() ?? createInitialState(systemClock);
   engine = new BrowserEngine(systemClock, history ? seedCounters(restored, history.maxSeqs()) : restored);
-  views = new ViewManager({ window, engine, onStateChanged: syncAndBroadcast });
+  views = new ViewManager({
+    window,
+    engine,
+    onStateChanged: syncAndBroadcast,
+    // A shortcut pressed inside a web page is handed to the interface, which
+    // takes keyboard focus first when the shortcut types into it.
+    onShortcut: (key) => {
+      if (!chrome) return;
+      if (FOCUSING_SHORTCUTS.includes(key)) chrome.webContents.focus();
+      chrome.webContents.send(CHANNELS.shortcut, key);
+    },
+  });
 
   // The chrome is ours; anything it tries to navigate to externally opens in
   // the user's real browser rather than replacing our UI.

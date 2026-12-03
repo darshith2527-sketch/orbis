@@ -1,4 +1,5 @@
 import { WebContentsView, type BaseWindow, type Rectangle } from 'electron';
+import { shortcutFor, type ShortcutKey } from '../../shared/shortcuts';
 import type { BrowserEngine } from '../engine/dispatcher';
 import type { Rect } from '../../shared/ipc';
 
@@ -22,6 +23,8 @@ export interface ViewManagerDeps {
   engine: BrowserEngine;
   /** Called after any Chromium-driven state change so the UI can re-render. */
   onStateChanged: () => void;
+  /** An ORBIS shortcut was pressed while a web page had focus. */
+  onShortcut?: (key: ShortcutKey) => void;
 }
 
 const SECURE_WEB_PREFERENCES = {
@@ -78,6 +81,15 @@ export class ViewManager {
   private wire(tabId: string, view: WebContentsView): void {
     const wc = view.webContents;
     const { engine, onStateChanged } = this.deps;
+
+    // ORBIS's own shortcuts win over the page's, as in every browser: the page
+    // never sees them, and the interface acts on them instead.
+    wc.on('before-input-event', (event, input) => {
+      const key = shortcutFor(input, process.platform === 'darwin');
+      if (!key) return;
+      event.preventDefault();
+      this.deps.onShortcut?.(key);
+    });
 
     /**
      * The single most important handler in the application.
