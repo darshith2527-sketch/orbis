@@ -56,7 +56,7 @@ jobs:
       - name: Publish
         id: deployment
         if: github.event_name != 'schedule'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       # Every external link and every installer the download section offers.
       - name: Check external links and downloads
         run: node scripts/check-site.mjs
