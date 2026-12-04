@@ -54,6 +54,41 @@ ORBIS stores your open tabs, history, bookmarks, site permissions, Time Machine 
 
 The files can be read only by your user account. `PRIVACY.md` lists each file.
 
+## Checking your download
+
+Each release lists a SHA-256 checksum for every file in `SHA256SUMS.txt`, and the download page shows it next to the file. To check that your download is complete and unchanged, compute the checksum and compare it with the published one:
+
+- **macOS:** `shasum -a 256 ~/Downloads/ORBIS-*.dmg`
+- **Windows (PowerShell):** `Get-FileHash $env:USERPROFILE\Downloads\ORBIS-*.exe -Algorithm SHA256`
+- **Linux:** `sha256sum ORBIS-*.AppImage`, or put `SHA256SUMS.txt` in the same folder and run `sha256sum --check --ignore-missing SHA256SUMS.txt`
+
+If the values differ, delete the file and download it again. ORBIS's own updates are checked automatically, against a SHA-512 checksum, before anything is installed.
+
+## Using ORBIS
+
+**Browsing.** Type an address or a search into the address bar. Back and Forward (⌘[ and ⌘], or Backspace) move through the current tab's own history; each tab keeps its own. The Start page appears in a new tab. On Windows and Linux, use Ctrl where this guide says ⌘.
+
+**The Command Center (⌘K)** finds anything: open tabs, bookmarks, history, ORBIS pages and actions. It is the quickest way to do most things.
+
+**Organising tabs.**
+
+- *Workspaces* (bottom of the sidebar) are separate sets of tabs, such as Work and Personal. Each remembers its own tabs.
+- *Tab groups*: right-click a tab → **Add Tab to New Group**, or **Group Tabs by Site**. Click a group's label to fold it, double-click to rename, right-click for colour and more.
+- *Split View* shows two tabs side by side: the two-column button in the toolbar. Drag the divider to resize. Back and Forward act on the side you clicked last.
+
+**Finding your way back.**
+
+- *History* lists every page you visited; the *Visual History Map* draws them, joined by the links you followed; *Tab Relationships* shows which tab opened which.
+- *Time Machine* keeps snapshots of your open tabs, every 10 minutes while they change and when ORBIS closes. Open one to see it, then **Restore beside current** (nothing is closed) or **Replace current session** (what is open is saved first).
+
+**Concentrating.** *Focus Mode* (⌘⇧F) hides the tabs and sidebar, can run on a timer and can keep chosen sites closed. Choose its settings in **Settings → Focus Mode**. **End focus** brings everything back.
+
+**Research Assistant.** Add your own Anthropic API key in **Settings → Research Assistant** (requests are billed to that account). Then click **Research** in the sidebar to summarise the page or ask about it. Answers cite the pages they used; click a source to go to it. Nothing is sent until you ask.
+
+**Your activity.** *Browsing Insights* counts where you have been, by day and hour, for the range you choose. It is worked out on your computer.
+
+**Bookmarks.** The star in the address bar, or ⌘D. All shortcuts are listed in **Settings → Keyboard shortcuts**.
+
 ## Updating
 
 On first launch ORBIS asks whether it may check for new versions. If you say yes, it tells you
@@ -88,7 +123,7 @@ Removing the app keeps your data, so a reinstall picks up where you left off. To
 - **"ORBIS is damaged and can't be opened" (macOS).** The download was marked as coming from the internet and the check failed. Use **Open Anyway** as above. If the message stays, download the file again.
 - **ORBIS opens and immediately closes.** Another copy of ORBIS is already running, possibly hidden. ORBIS runs one copy at a time and brings the existing window forward. Check the Dock or Activity Monitor.
 - **Websites stop loading after an update (macOS).** A keychain question may be waiting behind other windows. Answer it with **Always Allow**.
-- **Something else.** Open an issue on GitHub with your system, your ORBIS version (Settings → Updates) and what happened.
+- **Something else.** Use **Help → Report a Problem…** (or Settings → Help and feedback). It opens a GitHub issue in your browser with your ORBIS version and system already filled in; add what happened and submit.
 
 ## For maintainers: signing and notarizing the macOS build
 

@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { writePrivateFile } from './private-file';
 import type { BrowserState } from '../../shared/types';
 import type { SnapshotKind, SnapshotSummary } from '../../shared/ipc';
 import { fromSnapshot, toSnapshot, type SessionSnapshot } from './session';
@@ -135,10 +135,10 @@ export class SnapshotStore {
   }
 
   private write(): void {
-    mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ version: SNAPSHOTS_VERSION, snapshots: this.items }));
-    renameSync(tmp, this.file);
+    writePrivateFile(
+      this.file,
+      JSON.stringify({ version: SNAPSHOTS_VERSION, snapshots: this.items }),
+    );
   }
 }
 

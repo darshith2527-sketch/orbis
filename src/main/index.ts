@@ -27,6 +27,8 @@ import { PermissionStore, isWebOrigin } from './persistence/permissions';
 import { SessionStore } from './persistence/session';
 import { HistoryStore, seedCounters } from './persistence/history';
 import { SnapshotStore } from './persistence/snapshots';
+import { ProblemLog } from './persistence/problems';
+import { WEBSITE_URL, issueUrl, problemKind, type AppInfo } from '../shared/feedback';
 import { AssistantService } from './assistant';
 import { isAssistantRequest, looksLikeApiKey } from '../shared/assistant';
 import { BookmarkStore, isWebUrl } from './persistence/bookmarks';
@@ -94,6 +96,27 @@ let lastRecord: LogRecord | null = null;
 let session: SessionStore | null = null;
 let history: HistoryStore | null = null;
 let snapshots: SnapshotStore | null = null;
+let problems: ProblemLog | null = null;
+
+function appInfo(): AppInfo {
+  const platform =
+    process.platform === 'darwin'
+      ? `macOS ${process.getSystemVersion()}`
+      : process.platform === 'win32'
+        ? `Windows ${process.getSystemVersion()}`
+        : `Linux ${process.getSystemVersion()}`;
+  return {
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    os: `${platform} (${process.arch})`,
+  };
+}
+
+/** Open a pre-filled GitHub issue in the user's own browser; nothing is sent by ORBIS. */
+function openFeedback(kind: 'bug' | 'feature'): void {
+  void shell.openExternal(issueUrl(kind, appInfo(), problems?.list() ?? []));
+}
 let assistant: AssistantService | null = null;
 let updates: UpdateService | null = null;
 /** Every few minutes, the Time Machine keeps what is open, if it changed. */
@@ -615,6 +638,17 @@ function registerIpc(): void {
     return reply(true);
   });
 
+  // Help and feedback.
+  ipcMain.handle(CHANNELS.appInfo, () => appInfo());
+  ipcMain.handle(CHANNELS.listProblems, () => problems?.list() ?? []);
+  ipcMain.handle(CHANNELS.clearProblems, () => {
+    problems?.clear();
+    return [];
+  });
+  ipcMain.handle(CHANNELS.openFeedback, (_e, kind: unknown) => {
+    if (kind === 'bug' || kind === 'feature') openFeedback(kind);
+  });
+
   // Research Assistant. The key goes in and never comes back out.
   handle(CHANNELS.assistantStatus, () => assistant!.status());
   handle(CHANNELS.assistantSetKey, (_e, key: unknown) =>
@@ -750,8 +784,42 @@ if (!app.requestSingleInstanceLock()) {
 app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return;
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate(appMenuTemplate({ isMac: process.platform === 'darwin', isDev })),
+    Menu.buildFromTemplate(
+      appMenuTemplate({
+        isMac: process.platform === 'darwin',
+        isDev,
+        help: {
+          reportProblem: () => openFeedback('bug'),
+          suggestFeature: () => openFeedback('feature'),
+          website: () => void shell.openExternal(WEBSITE_URL),
+        },
+      }),
+    ),
   );
+  problems = new ProblemLog(join(app.getPath('userData'), 'problems.json'));
+  problems.load();
+  // Note on this computer when a process stops unexpectedly. Never sent; see
+  // src/shared/feedback.ts. The ORBIS window itself is reloaded so it recovers.
+  app.on('render-process-gone', (_e, wc, details) => {
+    if (details.reason === 'clean-exit') return;
+    const isInterface = !!chrome && wc === chrome.webContents;
+    problems?.record({
+      kind: isInterface ? 'interface' : 'page',
+      reason: details.reason,
+      exitCode: details.exitCode,
+      version: app.getVersion(),
+    });
+    if (isInterface && chrome && !chrome.webContents.isDestroyed()) chrome.webContents.reload();
+  });
+  app.on('child-process-gone', (_e, details) => {
+    if (details.reason === 'clean-exit') return;
+    problems?.record({
+      kind: problemKind(details.type),
+      reason: details.reason,
+      exitCode: details.exitCode,
+      version: app.getVersion(),
+    });
+  });
   session = new SessionStore(join(app.getPath('userData'), 'session.json'));
   history = new HistoryStore(join(app.getPath('userData'), 'history.json'));
   history.load();

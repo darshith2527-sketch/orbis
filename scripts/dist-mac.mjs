@@ -10,6 +10,22 @@
 // Run with `npm run dist:mac`. Extra arguments go to electron-builder.
 import { execFileSync, spawnSync } from 'node:child_process';
 
+// The Release workflow passes each signing secret as an empty string when it
+// is not set. electron-builder reads an empty CSC_LINK as a path (the current
+// folder) and fails, so empty values are removed as if never set.
+const SIGNING_VARS = [
+  'CSC_LINK',
+  'CSC_KEY_PASSWORD',
+  'APPLE_ID',
+  'APPLE_APP_SPECIFIC_PASSWORD',
+  'APPLE_TEAM_ID',
+  'APPLE_API_KEY',
+  'APPLE_API_KEY_ID',
+  'APPLE_API_ISSUER',
+  'APPLE_KEYCHAIN_PROFILE',
+];
+for (const name of SIGNING_VARS) if (process.env[name] === '') delete process.env[name];
+
 const env = process.env;
 
 function hasDeveloperId() {

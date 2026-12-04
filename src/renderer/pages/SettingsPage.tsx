@@ -5,6 +5,7 @@ import { Badge, Button, Panel, Confirm } from '../components/ui';
 import { PageShell } from '../components/PageShell';
 import { FOCUS_DURATIONS, useFocusSettings } from '../lib/focusMode';
 import { parseSiteList, SUGGESTED_FOCUS_BLOCKS } from '../../shared/focus';
+import { PROBLEM_LABEL, type AppInfo, type Problem } from '../../shared/feedback';
 import { ASSISTANT_MODEL, looksLikeApiKey, type AssistantStatus } from '../../shared/assistant';
 import { LegalDoc } from '../components/LegalDoc';
 import { useUpdates } from '../lib/useUpdates';
@@ -52,6 +53,7 @@ export function SettingsPage({
         </Panel>
 
         <UpdatesPanel />
+        <FeedbackPanel />
         <FocusPanel />
         <AssistantPanel />
         <ShortcutsPanel />
@@ -117,6 +119,89 @@ const PHASE_TEXT: Record<UpdateStatus['phase'], string> = {
 };
 
 /** The running version, the update channel, automatic checks, and a manual check. */
+/**
+ * Help and feedback. Reports go through the user's own browser, pre-filled and
+ * editable; the problem list is what ORBIS noted on this computer and never sent.
+ */
+function FeedbackPanel() {
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [problems, setProblems] = useState<Problem[]>([]);
+  useEffect(() => {
+    void window.orbis.appInfo().then(setInfo);
+    void window.orbis.listProblems().then(setProblems);
+  }, []);
+  return (
+    <Panel title="Help and feedback">
+      <div className="space-y-3 px-4 py-3.5">
+        <p className="text-small leading-relaxed text-text-dim">
+          Found a bug or have an idea? These open a new issue on GitHub in your web browser, with
+          your ORBIS version and system filled in. You see everything before you submit it, and
+          nothing is sent unless you do.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => void window.orbis.openFeedback('bug')}>
+            Report a problem
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void window.orbis.openFeedback('feature')}
+          >
+            Suggest a feature
+          </Button>
+        </div>
+        {info && (
+          <p className="text-tiny text-text-faint">
+            ORBIS {info.version} · {info.os} · Electron {info.electron} · Chromium {info.chrome}
+          </p>
+        )}
+      </div>
+      <div className="border-t border-line-soft px-4 py-3.5">
+        <div className="flex items-center gap-2">
+          <p className="text-small text-text">Problems noted on this computer</p>
+          <span className="text-tiny text-text-faint">
+            {problems.length === 0 ? 'none' : `${problems.length} in the last 90 days`}
+          </span>
+          {problems.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto"
+              onClick={() => void window.orbis.clearProblems().then(setProblems)}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+        <p className="mt-0.5 text-tiny text-text-faint">
+          When a page or part of ORBIS stops unexpectedly, ORBIS notes when and why here, without
+          any web address. It is kept on this computer and included in a problem report only if you
+          report one.
+        </p>
+        {problems.length > 0 && (
+          <ul className="mt-2 space-y-0.5">
+            {problems.slice(0, 5).map((p) => (
+              <li key={p.at} className="flex gap-2 text-tiny">
+                <span className="w-36 shrink-0 tabular-nums text-text-faint">
+                  {new Date(p.at).toLocaleString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                <span className="text-text-dim">
+                  {PROBLEM_LABEL[p.kind]} ({p.reason})
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function UpdatesPanel() {
   const [status, setStatus] = useUpdates();
   if (!status) return null;

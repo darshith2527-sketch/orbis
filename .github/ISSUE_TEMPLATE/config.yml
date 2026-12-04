@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new
+    about: Please don't report security problems in public issues.
+  - name: Installation help
+    url: https://darshith2527-sketch.github.io/orbis-releases/install.html
+    about: Installing, updating and the "unidentified developer" warning on macOS.

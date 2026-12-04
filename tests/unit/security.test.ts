@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -65,9 +65,16 @@ describe('only web addresses open in the system browser', () => {
 describe('stored files are private to the user', () => {
   const dir = () => mkdtempSync(join(tmpdir(), 'orbis-sec-'));
 
+  // Unix permission bits. Windows has none (Node reports 0o666 for any file
+  // there); a Windows profile folder is private to its user by its own access
+  // rules, so on Windows the check is that the file is written and readable.
+  const posix = process.platform !== 'win32';
+
   it('writes the file 0600 and creates its folder 0700', () => {
     const file = join(dir(), 'nested', 'history.json');
     writePrivateFile(file, '{}');
+    expect(readFileSync(file, 'utf8')).toBe('{}');
+    if (!posix) return;
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(join(file, '..')).mode & 0o777).toBe(0o700);
   });
@@ -77,6 +84,8 @@ describe('stored files are private to the user', () => {
     const file = join(d, 'session.json');
     writeFileSync(`${file}.tmp`, 'old', { mode: 0o644 });
     writePrivateFile(file, '{}');
+    expect(readFileSync(file, 'utf8')).toBe('{}');
+    if (!posix) return;
     expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 

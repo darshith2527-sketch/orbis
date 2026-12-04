@@ -16,6 +16,7 @@ import {
   type SnapshotSummary,
 } from '../shared/ipc';
 import type { AssistantEvent, AssistantRequest, AssistantStatus } from '../shared/assistant';
+import type { AppInfo, Problem } from '../shared/feedback';
 import type { UpdateAction, UpdatePrefs, UpdateStatus } from '../shared/updates';
 
 /**
@@ -105,6 +106,14 @@ const api = {
     ipcRenderer.invoke(CHANNELS.showGroupMenu, groupId),
   setViewBounds: (rect: Rect): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewBounds, rect),
+  /** The ORBIS version and the system it runs on. */
+  appInfo: (): Promise<AppInfo> => ipcRenderer.invoke(CHANNELS.appInfo),
+  /** Processes that stopped unexpectedly, noted on this computer only. */
+  listProblems: (): Promise<Problem[]> => ipcRenderer.invoke(CHANNELS.listProblems),
+  clearProblems: (): Promise<Problem[]> => ipcRenderer.invoke(CHANNELS.clearProblems),
+  /** Open a pre-filled bug report or feature request in the user's browser. */
+  openFeedback: (kind: 'bug' | 'feature'): Promise<void> =>
+    ipcRenderer.invoke(CHANNELS.openFeedback, kind),
   /** Research Assistant: whether a key is set, and how it is kept. */
   assistantStatus: (): Promise<AssistantStatus> => ipcRenderer.invoke(CHANNELS.assistantStatus),
   /** Keep an API key. Resolves null if it does not look like one. */

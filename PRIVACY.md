@@ -35,6 +35,7 @@ ORBIS saves these in its data folder so they survive a restart:
 | Session Time Machine snapshots of your open tabs | `snapshots.json` |
 | Your Anthropic API key, if you entered one, encrypted with your system keychain | `assistant-key.bin` |
 | Your update choices (automatic checks yes or no, Stable or Beta) and when ORBIS last checked | `updates.json` |
+| When a page or part of ORBIS stopped unexpectedly, and Chromium's reason, with no web addresses (up to 50, for 90 days) | `problems.json` |
 | Cookies, site storage and cache, kept by the Chromium engine for the websites you visit | `Partitions/web` |
 
 On a Mac, the data folder is `~/Library/Application Support/ORBIS`.
@@ -93,5 +94,11 @@ ORBIS collects no data from anyone, including children.
 Changes are published with the app's source code. If a version of ORBIS ever starts collecting data, it will ask for your consent first and this policy will say so before it ships.
 
 ## Contact
+
+## Problem reports
+
+ORBIS has no crash reporting: nothing is sent when something goes wrong. It notes on your computer when a page or part of ORBIS stopped unexpectedly (the time, which kind of process, and Chromium's reason, never a web address), and lists these in Settings → Help and feedback, where you can clear them.
+
+**Report a problem** (in Settings or the Help menu) opens a new GitHub issue in your own web browser, filled in with your ORBIS version, your system and those notes. You can read and change everything before submitting, and nothing is sent unless you submit it. Issues on GitHub are public.
 
 Ask a privacy question by opening an issue at https://github.com/darshith2527-sketch/orbis-releases/issues. To report a security problem privately, use https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new.

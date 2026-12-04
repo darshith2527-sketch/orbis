@@ -57,6 +57,10 @@ export const CHANNELS = {
   setViewSuppressed: 'orbis:set-view-suppressed',
   setSplitView: 'orbis:set-split-view',
   setFocusBlocks: 'orbis:set-focus-blocks',
+  appInfo: 'orbis:app-info',
+  listProblems: 'orbis:list-problems',
+  clearProblems: 'orbis:clear-problems',
+  openFeedback: 'orbis:open-feedback',
   assistantStatus: 'orbis:assistant-status',
   assistantSetKey: 'orbis:assistant-set-key',
   assistantClearKey: 'orbis:assistant-clear-key',
@@ -85,7 +89,13 @@ export const CHANNELS = {
  * decides which page is on screen.
  */
 export type TabMenuChoice =
-  'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | 'split' | null;
+  | 'reload'
+  | 'duplicate'
+  | 'copy-link'
+  | 'close'
+  | 'close-others'
+  | 'split'
+  | null;
 
 /** What the user picked in a group's menu that the interface carries out. */
 export type GroupMenuChoice = 'rename' | 'new-tab' | null;
@@ -130,7 +140,8 @@ export interface StatePayload {
 
 /** A command result the renderer can render without throwing. */
 export type CommandReply =
-  { ok: true; payload: StatePayload } | { ok: false; reason: string; payload: StatePayload };
+  | { ok: true; payload: StatePayload }
+  | { ok: false; reason: string; payload: StatePayload };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

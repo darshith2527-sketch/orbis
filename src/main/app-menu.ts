@@ -20,6 +20,8 @@ import type { MenuItemConstructorOptions } from 'electron';
 export function appMenuTemplate(opts: {
   isMac: boolean;
   isDev: boolean;
+  /** Help menu actions: each opens a page in the user's own browser. */
+  help?: { reportProblem: () => void; suggestFeature: () => void; website: () => void };
 }): MenuItemConstructorOptions[] {
   const view: MenuItemConstructorOptions[] = [{ role: 'togglefullscreen' }];
   if (opts.isDev) {
@@ -35,5 +37,18 @@ export function appMenuTemplate(opts: {
     { role: 'editMenu' },
     { label: 'View', submenu: view },
     { role: 'windowMenu' },
+    ...(opts.help
+      ? [
+          {
+            role: 'help',
+            submenu: [
+              { label: 'Report a Problem…', click: opts.help.reportProblem },
+              { label: 'Suggest a Feature…', click: opts.help.suggestFeature },
+              { type: 'separator' },
+              { label: 'ORBIS Website', click: opts.help.website },
+            ],
+          } as MenuItemConstructorOptions,
+        ]
+      : []),
   ];
 }

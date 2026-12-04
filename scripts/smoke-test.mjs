@@ -36,9 +36,13 @@ const site = createServer((_req, res) => {
 await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const pageUrl = `http://127.0.0.1:${site.address().port}/smoke`;
 
-const app = spawn(exe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, ...extra], {
-  stdio: ['ignore', 'ignore', 'pipe'],
-});
+const app = spawn(
+  exe,
+  [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, ...extra],
+  {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  },
+);
 let stderr = '';
 app.stderr.on('data', (d) => (stderr = (stderr + d).slice(-4000)));
 let exited = null;
@@ -95,9 +99,10 @@ try {
   // 2. The preload bridge and the engine answer.
   let state = null;
   for (let i = 0; i < 20 && !state; i++) {
-    state = await evaluate(ui.webSocketDebuggerUrl, 'window.orbis && window.orbis.getState()').catch(
-      () => null,
-    );
+    state = await evaluate(
+      ui.webSocketDebuggerUrl,
+      'window.orbis && window.orbis.getState()',
+    ).catch(() => null);
     if (!state) await sleep(500);
   }
   check('the engine answers', !!state?.state?.tabOrder?.length);
