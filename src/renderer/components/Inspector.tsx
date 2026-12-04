@@ -45,7 +45,7 @@ export function Inspector({
           }
         >
           {ok ? <ShieldCheck size={10} /> : <ShieldAlert size={10} />}
-          {ok ? `${v?.checked ?? 10}/${v?.checked ?? 10}` : 'FAIL'}
+          {ok ? (v ? `${v.checked}/${v.checked}` : 'OK') : 'FAIL'}
         </span>
         <IconButton label="Hide inspector" size="sm" onClick={onClose}>
           <X size={12} />

@@ -8,6 +8,8 @@ import {
   WebContentsView,
 } from 'electron';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isSafeExternalUrl, isTrustedSender } from './ipc-guard';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
 import { activeTab, createInitialState, currentEntry } from './engine/state';
@@ -132,7 +134,9 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false, // the preload needs ipcRenderer; the API it exposes is narrow
+      // Sandboxed like every website view. The preload needs only ipcRenderer
+      // and contextBridge, which a sandboxed preload still has.
+      sandbox: true,
       webSecurity: true,
     },
   });
@@ -181,7 +185,7 @@ function createWindow(): void {
   // The chrome is ours; anything it tries to navigate to externally opens in
   // the user's real browser rather than replacing our UI.
   chrome.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    if (isSafeExternalUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   chrome.webContents.on('will-navigate', (event, url) => {
@@ -235,14 +239,36 @@ function act(action: Action): CommandReply {
   return reply(record.outcome === 'OK', record.reason);
 }
 
+const RENDERER_FILE = pathToFileURL(join(__dirname, '../renderer/index.html')).href;
+
+/**
+ * Register an IPC handler that answers only the ORBIS interface: the chrome
+ * view, showing our own document. Anything else is refused with no answer
+ * and no side effect. See `ipc-guard.ts`.
+ */
+function handle(
+  channel: string,
+  fn: (e: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown,
+): void {
+  ipcMain.handle(channel, (e, ...args) => {
+    const fromChrome = !!chrome && e.sender === chrome.webContents;
+    const devServer = isDev ? process.env.ELECTRON_RENDERER_URL : undefined;
+    if (!fromChrome || !isTrustedSender(e.senderFrame?.url, RENDERER_FILE, devServer)) {
+      console.warn(`[orbis] refused IPC "${channel}" from an untrusted sender`);
+      return undefined;
+    }
+    return fn(e, ...args);
+  });
+}
+
 function registerIpc(): void {
-  ipcMain.handle(CHANNELS.getState, () => payload());
+  handle(CHANNELS.getState, () => payload());
   const historyPayload = (): HistoryPayload => ({
     visits: history?.list() ?? [],
     clearedBefore: history?.clearedBefore ?? 0,
   });
-  ipcMain.handle(CHANNELS.getHistory, () => historyPayload());
-  ipcMain.handle(CHANNELS.clearHistory, () => {
+  handle(CHANNELS.getHistory, () => historyPayload());
+  handle(CHANNELS.clearHistory, () => {
     history?.clear();
     broadcast(); // pages that show history re-read it
     return historyPayload();
@@ -259,28 +285,28 @@ function registerIpc(): void {
     if (ok) broadcast();
     return bookmarksPayload(ok, ok ? undefined : reason);
   };
-  ipcMain.handle(CHANNELS.getBookmarks, () => bookmarksPayload());
-  ipcMain.handle(CHANNELS.addBookmark, (_e, url: unknown, title: unknown) => {
+  handle(CHANNELS.getBookmarks, () => bookmarksPayload());
+  handle(CHANNELS.addBookmark, (_e, url: unknown, title: unknown) => {
     if (!isWebUrl(url) || !isTitle(title)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
     return bookmarkChanged(!!bookmarks?.add(url, title), 'BOOKMARKS_FULL');
   });
-  ipcMain.handle(CHANNELS.renameBookmark, (_e, id: unknown, title: unknown) => {
+  handle(CHANNELS.renameBookmark, (_e, id: unknown, title: unknown) => {
     if (!isBookmarkId(id) || !isTitle(title)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
     return bookmarkChanged(!!bookmarks?.rename(id, title), 'NO_SUCH_BOOKMARK');
   });
-  ipcMain.handle(CHANNELS.removeBookmark, (_e, id: unknown) => {
+  handle(CHANNELS.removeBookmark, (_e, id: unknown) => {
     if (!isBookmarkId(id)) return bookmarksPayload(false, 'INVALID_BOOKMARK');
     return bookmarkChanged(!!bookmarks?.remove(id), 'NO_SUCH_BOOKMARK');
   });
 
   // Website permissions: answering a prompt, and the per-site decisions.
-  ipcMain.handle(CHANNELS.getPermissionPrompts, () => gate?.list() ?? []);
-  ipcMain.handle(CHANNELS.decidePermission, (_e, id: unknown, allow: unknown) => {
+  handle(CHANNELS.getPermissionPrompts, () => gate?.list() ?? []);
+  handle(CHANNELS.decidePermission, (_e, id: unknown, allow: unknown) => {
     if (!isPromptId(id) || !isBool(allow)) return false;
     return gate?.decide(id, allow) ?? false;
   });
-  ipcMain.handle(CHANNELS.getSitePermissions, () => permissionStore?.list() ?? []);
-  ipcMain.handle(CHANNELS.resetSitePermissions, (_e, origin: unknown) => {
+  handle(CHANNELS.getSitePermissions, () => permissionStore?.list() ?? []);
+  handle(CHANNELS.resetSitePermissions, (_e, origin: unknown) => {
     if (!isWebOrigin(origin)) return permissionStore?.list() ?? [];
     permissionStore?.reset(origin);
     return permissionStore?.list() ?? [];
@@ -288,7 +314,7 @@ function registerIpc(): void {
 
   // Clear browsing data. Each kind is independent. Site data lives in the
   // websites' own session, so ORBIS's interface settings are never touched.
-  ipcMain.handle(CHANNELS.clearBrowsingData, async (_e, req: unknown) => {
+  handle(CHANNELS.clearBrowsingData, async (_e, req: unknown) => {
     if (!isClearDataRequest(req)) return { ok: false };
     const web = electronSession.fromPartition(WEB_PARTITION);
     if (req.cache) {
@@ -296,14 +322,17 @@ function registerIpc(): void {
       await web.clearCodeCaches({});
     }
     if (req.siteData) await web.clearStorageData();
-    if (req.history) history?.clear();
+    if (req.history) {
+      history?.clear();
+      session?.removeDamagedCopies();
+    }
     if (req.bookmarks) bookmarks?.clear();
     if (req.permissions) permissionStore?.clear();
     broadcast(); // pages that show history or bookmarks re-read them
     return { ok: true };
   });
 
-  ipcMain.handle(CHANNELS.navigate, (_e, raw: unknown, opts: unknown) => {
+  handle(CHANNELS.navigate, (_e, raw: unknown, opts: unknown) => {
     const fromStart = !!opts && (opts as { fromStart?: unknown }).fromStart === true;
     if (!isUrlInput(raw)) return reply(false, 'INVALID_URL');
     // What the user typed may be an address or a search. Resolving it here
@@ -349,10 +378,10 @@ function registerIpc(): void {
     syncAndBroadcast();
     return reply(record.outcome === 'OK', record.reason);
   };
-  ipcMain.handle(CHANNELS.back, traverse('BACK'));
-  ipcMain.handle(CHANNELS.forward, traverse('FORWARD'));
+  handle(CHANNELS.back, traverse('BACK'));
+  handle(CHANNELS.forward, traverse('FORWARD'));
 
-  ipcMain.handle(CHANNELS.reload, () => {
+  handle(CHANNELS.reload, () => {
     const { record } = engine!.dispatch({ type: 'RELOADED' });
     lastRecord = record;
     if (record.outcome === 'OK') views!.reloadTab(engine!.getState().activeTabId!);
@@ -360,13 +389,13 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
-  ipcMain.handle(CHANNELS.stop, () => {
+  handle(CHANNELS.stop, () => {
     const id = engine!.getState().activeTabId;
     if (id) views!.stopTab(id);
     return reply(true);
   });
 
-  ipcMain.handle(CHANNELS.newTab, (_e, openerTabId: unknown) => {
+  handle(CHANNELS.newTab, (_e, openerTabId: unknown) => {
     if (!isOptionalTabId(openerTabId)) return reply(false, 'NO_SUCH_TAB');
     const { record } = engine!.dispatch({ type: 'TAB_CREATED', openerTabId });
     lastRecord = record;
@@ -376,7 +405,7 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
-  ipcMain.handle(CHANNELS.switchTab, (_e, tabId: unknown) => {
+  handle(CHANNELS.switchTab, (_e, tabId: unknown) => {
     if (!isTabId(tabId)) return reply(false, 'NO_SUCH_TAB');
     const { record } = engine!.dispatch({ type: 'TAB_SWITCHED', tabId });
     lastRecord = record;
@@ -384,7 +413,7 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
-  ipcMain.handle(CHANNELS.closeTab, (_e, tabId: unknown) => {
+  handle(CHANNELS.closeTab, (_e, tabId: unknown) => {
     if (!isTabId(tabId)) return reply(false, 'NO_SUCH_TAB');
     const { record } = engine!.dispatch({ type: 'TAB_CLOSED', tabId });
     lastRecord = record;
@@ -394,7 +423,7 @@ function registerIpc(): void {
   });
 
   // A copy of a tab: same pages, same place in them, opened next to it.
-  ipcMain.handle(CHANNELS.duplicateTab, (_e, tabId: unknown) => {
+  handle(CHANNELS.duplicateTab, (_e, tabId: unknown) => {
     if (!isTabId(tabId)) return reply(false, 'NO_SUCH_TAB');
     const { record } = engine!.dispatch({ type: 'TAB_DUPLICATED', tabId });
     lastRecord = record;
@@ -405,7 +434,7 @@ function registerIpc(): void {
   });
 
   // A tab's right-click menu, shown natively so it can extend over the page.
-  ipcMain.handle(CHANNELS.showTabMenu, async (_e, tabId: unknown): Promise<TabMenuChoice> => {
+  handle(CHANNELS.showTabMenu, async (_e, tabId: unknown): Promise<TabMenuChoice> => {
     if (!isTabId(tabId) || !window) return null;
     const state = engine!.getState();
     const tab = state.tabs[tabId];
@@ -457,23 +486,23 @@ function registerIpc(): void {
   });
 
   // Tab groups. Grouping never touches a tab's history or its page.
-  ipcMain.handle(CHANNELS.groupTabs, (_e, tabIds: unknown, name: unknown) => {
+  handle(CHANNELS.groupTabs, (_e, tabIds: unknown, name: unknown) => {
     if (!isTabIdList(tabIds)) return reply(false, 'NO_SUCH_TAB');
     if (name !== undefined && !isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
     return act({ type: 'GROUP_CREATED', tabIds, name });
   });
-  ipcMain.handle(CHANNELS.updateGroup, (_e, groupId: unknown, change: unknown) => {
+  handle(CHANNELS.updateGroup, (_e, groupId: unknown, change: unknown) => {
     if (!isGroupId(groupId)) return reply(false, 'NO_SUCH_GROUP');
     if (!isGroupChange(change)) return reply(false, 'INVALID_NAME');
     return act({ type: 'GROUP_UPDATED', groupId, ...change });
   });
-  ipcMain.handle(CHANNELS.setTabGroup, (_e, tabId: unknown, groupId: unknown) => {
+  handle(CHANNELS.setTabGroup, (_e, tabId: unknown, groupId: unknown) => {
     if (!isTabId(tabId)) return reply(false, 'NO_SUCH_TAB');
     if (groupId !== null && !isGroupId(groupId)) return reply(false, 'NO_SUCH_GROUP');
     return act({ type: 'TAB_GROUPED', tabId, groupId });
   });
-  ipcMain.handle(CHANNELS.groupBySite, () => act({ type: 'TABS_GROUPED_BY_SITE' }));
-  ipcMain.handle(CHANNELS.showGroupMenu, async (_e, groupId: unknown): Promise<GroupMenuChoice> => {
+  handle(CHANNELS.groupBySite, () => act({ type: 'TABS_GROUPED_BY_SITE' }));
+  handle(CHANNELS.showGroupMenu, async (_e, groupId: unknown): Promise<GroupMenuChoice> => {
     if (!isGroupId(groupId) || !window) return null;
     const state = engine!.getState();
     const g = state.groups[groupId];
@@ -513,7 +542,7 @@ function registerIpc(): void {
 
   // Workspaces. Switching only changes which tab is active; each tab's view and
   // history stay as they are, and showActive shows the right one.
-  ipcMain.handle(CHANNELS.createWorkspace, (_e, name: unknown, color: unknown) => {
+  handle(CHANNELS.createWorkspace, (_e, name: unknown, color: unknown) => {
     if (!isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
     if (color !== undefined && !isWorkspaceColor(color)) return reply(false, 'INVALID_NAME');
     const { record } = engine!.dispatch({ type: 'WORKSPACE_CREATED', name, color });
@@ -524,7 +553,7 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
-  ipcMain.handle(CHANNELS.switchWorkspace, (_e, workspaceId: unknown) => {
+  handle(CHANNELS.switchWorkspace, (_e, workspaceId: unknown) => {
     if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
     const { record } = engine!.dispatch({ type: 'WORKSPACE_SWITCHED', workspaceId });
     lastRecord = record;
@@ -532,20 +561,17 @@ function registerIpc(): void {
     return reply(record.outcome === 'OK', record.reason);
   });
 
-  ipcMain.handle(
-    CHANNELS.renameWorkspace,
-    (_e, workspaceId: unknown, name: unknown, color: unknown) => {
-      if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
-      if (name !== undefined && !isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
-      if (color !== undefined && !isWorkspaceColor(color)) return reply(false, 'INVALID_NAME');
-      const { record } = engine!.dispatch({ type: 'WORKSPACE_RENAMED', workspaceId, name, color });
-      lastRecord = record;
-      syncAndBroadcast();
-      return reply(record.outcome === 'OK', record.reason);
-    },
-  );
+  handle(CHANNELS.renameWorkspace, (_e, workspaceId: unknown, name: unknown, color: unknown) => {
+    if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
+    if (name !== undefined && !isWorkspaceName(name)) return reply(false, 'INVALID_NAME');
+    if (color !== undefined && !isWorkspaceColor(color)) return reply(false, 'INVALID_NAME');
+    const { record } = engine!.dispatch({ type: 'WORKSPACE_RENAMED', workspaceId, name, color });
+    lastRecord = record;
+    syncAndBroadcast();
+    return reply(record.outcome === 'OK', record.reason);
+  });
 
-  ipcMain.handle(CHANNELS.deleteWorkspace, (_e, workspaceId: unknown) => {
+  handle(CHANNELS.deleteWorkspace, (_e, workspaceId: unknown) => {
     if (!isWorkspaceId(workspaceId)) return reply(false, 'NO_SUCH_WORKSPACE');
     const { record } = engine!.dispatch({ type: 'WORKSPACE_DELETED', workspaceId });
     lastRecord = record;
@@ -558,22 +584,22 @@ function registerIpc(): void {
 
   // Internal ORBIS pages need the native webpage view out of the way; it
   // cannot be covered by DOM, so it is hidden explicitly.
-  ipcMain.handle(CHANNELS.setViewSuppressed, (_e, value: unknown) => {
+  handle(CHANNELS.setViewSuppressed, (_e, value: unknown) => {
     if (!isBool(value)) return reply(false, 'INVALID_ARGUMENT');
     views!.setSuppressed(value);
     return reply(true);
   });
 
   // Research Assistant. The key goes in and never comes back out.
-  ipcMain.handle(CHANNELS.assistantStatus, () => assistant!.status());
-  ipcMain.handle(CHANNELS.assistantSetKey, (_e, key: unknown) =>
+  handle(CHANNELS.assistantStatus, () => assistant!.status());
+  handle(CHANNELS.assistantSetKey, (_e, key: unknown) =>
     looksLikeApiKey(key) ? assistant!.setKey(key) : null,
   );
-  ipcMain.handle(CHANNELS.assistantClearKey, () => assistant!.clearKey());
-  ipcMain.handle(CHANNELS.assistantCancel, (_e, id: unknown) => {
+  handle(CHANNELS.assistantClearKey, () => assistant!.clearKey());
+  handle(CHANNELS.assistantCancel, (_e, id: unknown) => {
     if (typeof id === 'string') assistant!.cancel(id);
   });
-  ipcMain.handle(CHANNELS.assistantAsk, (_e, req: unknown) => {
+  handle(CHANNELS.assistantAsk, (_e, req: unknown) => {
     if (!isAssistantRequest(req)) return false;
     void assistant!.ask(req, {
       tabs: (includeOthers) => {
@@ -604,16 +630,16 @@ function registerIpc(): void {
   });
 
   // Session Time Machine.
-  ipcMain.handle(CHANNELS.listSnapshots, () => snapshots?.list() ?? []);
-  ipcMain.handle(CHANNELS.takeSnapshot, () => {
+  handle(CHANNELS.listSnapshots, () => snapshots?.list() ?? []);
+  handle(CHANNELS.takeSnapshot, () => {
     snapshots?.take(engine!.getState(), 'manual');
     return snapshots?.list() ?? [];
   });
-  ipcMain.handle(CHANNELS.deleteSnapshot, (_e, id: unknown) => {
+  handle(CHANNELS.deleteSnapshot, (_e, id: unknown) => {
     if (isSnapshotId(id)) snapshots?.remove(id);
     return snapshots?.list() ?? [];
   });
-  ipcMain.handle(CHANNELS.restoreSnapshot, (_e, id: unknown, mode: unknown) => {
+  handle(CHANNELS.restoreSnapshot, (_e, id: unknown, mode: unknown) => {
     if (!isSnapshotId(id) || !isRestoreMode(mode)) return reply(false, 'INVALID_SNAPSHOT');
     const snapshot = snapshots?.state(id);
     if (!snapshot) return reply(false, 'INVALID_SNAPSHOT');
@@ -631,21 +657,21 @@ function registerIpc(): void {
   });
 
   // Focus Mode's blocked sites, set when a session starts and cleared when it ends.
-  ipcMain.handle(CHANNELS.setFocusBlocks, (_e, sites: unknown) => {
+  handle(CHANNELS.setFocusBlocks, (_e, sites: unknown) => {
     if (sites !== null && !isSiteList(sites)) return reply(false, 'INVALID_SITES');
     focusBlocks = sites ?? [];
     return reply(true);
   });
 
   // Split View: the renderer lays out the two panes and reports where each is.
-  ipcMain.handle(CHANNELS.setSplitView, (_e, layout: unknown) => {
+  handle(CHANNELS.setSplitView, (_e, layout: unknown) => {
     if (layout !== null && !isSplitLayout(layout)) return reply(false, 'INVALID_BOUNDS');
     views!.setSplit(layout);
     return reply(true);
   });
   // Which tab to show beside the active one: a native menu, so it can open
   // over the page.
-  ipcMain.handle(CHANNELS.showSplitMenu, async (): Promise<string | null> => {
+  handle(CHANNELS.showSplitMenu, async (): Promise<string | null> => {
     if (!window) return null;
     const state = engine!.getState();
     const candidates = tabsIn(state, state.activeWorkspaceId).filter((id) => {
@@ -666,7 +692,7 @@ function registerIpc(): void {
   });
 
   // The renderer measures the hole it left for the webpage and reports it.
-  ipcMain.handle(CHANNELS.setViewBounds, (_e, rect: unknown) => {
+  handle(CHANNELS.setViewBounds, (_e, rect: unknown) => {
     if (!isRect(rect)) return reply(false, 'INVALID_BOUNDS');
     views!.setBounds(rect);
     views!.showActive();
@@ -707,6 +733,9 @@ app.whenReady().then(() => {
   electronSession.defaultSession.setPermissionRequestHandler((_wc, _p, callback) =>
     callback(false),
   );
+  // Checks too: without this, a permission check from the interface's session
+  // would be answered with Electron's default, which is to grant.
+  electronSession.defaultSession.setPermissionCheckHandler(() => false);
   registerIpc();
   createWindow();
 

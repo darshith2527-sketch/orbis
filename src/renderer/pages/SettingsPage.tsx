@@ -6,6 +6,9 @@ import { PageShell } from '../components/PageShell';
 import { FOCUS_DURATIONS, useFocusSettings } from '../lib/focusMode';
 import { parseSiteList, SUGGESTED_FOCUS_BLOCKS } from '../../shared/focus';
 import { ASSISTANT_MODEL, looksLikeApiKey, type AssistantStatus } from '../../shared/assistant';
+import { LegalDoc } from '../components/LegalDoc';
+import privacyPolicy from '../../../PRIVACY.md?raw';
+import termsOfUse from '../../../TERMS.md?raw';
 
 /**
  * Settings.
@@ -72,8 +75,18 @@ export function SettingsPage({
           <dl className="divide-y divide-line-soft">
             <Info label="Context isolation" value="Enabled" tone="ok" />
             <Info label="Node integration in web content" value="Disabled" tone="ok" />
-            <Info label="Renderer sandbox" value="Enabled for website views" tone="ok" />
+            <Info label="Renderer sandbox" value="Enabled for every view" tone="ok" />
+            <Info
+              label="Who can call ORBIS's internal commands"
+              value="Only the ORBIS interface"
+              tone="ok"
+            />
             <Info label="IPC payloads" value="Validated in the main process" tone="ok" />
+            <Info
+              label="Saved files (tabs, history, bookmarks, permissions)"
+              value="Readable only by your account"
+              tone="ok"
+            />
             <Info label="Website storage" value="Separate from the ORBIS interface" tone="ok" />
             <Info
               label="Camera, microphone, location, notifications"
@@ -82,8 +95,45 @@ export function SettingsPage({
             />
           </dl>
         </Panel>
+
+        <PrivacyPanel />
       </div>
     </PageShell>
+  );
+}
+
+type Doc = 'privacy' | 'terms' | null;
+
+/** What ORBIS collects (nothing), and the policies themselves, readable in full. */
+function PrivacyPanel() {
+  const [open, setOpen] = useState<Doc>(null);
+  const toggle = (d: Exclude<Doc, null>) => setOpen((o) => (o === d ? null : d));
+  return (
+    <Panel title="Privacy">
+      <dl className="divide-y divide-line-soft">
+        <Info label="Telemetry and analytics" value="None" tone="ok" />
+        <Info label="Crash reports" value="None" tone="ok" />
+        <Info label="Data sent to the developers of ORBIS" value="None" tone="ok" />
+        <Info
+          label="Network requests of ORBIS's own"
+          value="Only Research Assistant questions you ask, to Anthropic"
+        />
+        <Info label="Where your data lives" value="On this computer only" />
+      </dl>
+      <div className="flex gap-2 border-t border-line-soft px-4 py-3">
+        <Button onClick={() => toggle('privacy')}>
+          {open === 'privacy' ? 'Hide privacy policy' : 'Read privacy policy'}
+        </Button>
+        <Button onClick={() => toggle('terms')}>
+          {open === 'terms' ? 'Hide terms of use' : 'Read terms of use'}
+        </Button>
+      </div>
+      {open && (
+        <div className="border-t border-line-soft px-5 py-4">
+          <LegalDoc source={open === 'privacy' ? privacyPolicy : termsOfUse} />
+        </div>
+      )}
+    </Panel>
   );
 }
 

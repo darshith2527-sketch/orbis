@@ -124,20 +124,20 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| 🟡 | Security architecture review | `SECURITY.md`; no outside review |
-| ✅ | Web content isolated from app APIs | Separate sandboxed views, no node integration |
-| ✅ | IPC restricted and validated | Every payload checked in the main process |
-| ✅ | Sandboxing and web security | |
-| 🟡 | Protect stored user data | Plain JSON readable by the OS user, like most browsers' history. Website storage is kept apart from the ORBIS interface's |
-| ✅ | No hard-coded keys or secrets; none in GitHub | |
-| ⬜ | Secure AI provider key handling | With the AI assistant: OS keychain via `safeStorage` |
-| 🟡 | Review third-party dependencies | Three runtime dependencies (React, React DOM, lucide-react) |
-| ✅ | Scan for known vulnerabilities | `npm audit`: 0 in shipped dependencies (2026-12-03) |
-| 🟡 | Telemetry policy | ORBIS collects nothing; not yet stated anywhere a user sees |
-| ✅ | Consent for data collection | Not needed while nothing is collected |
-| ⬜ 👤 | Privacy policy, terms of use | Text needs your sign-off |
-| ✅ | How users delete their data | Settings → Clear browsing data, any combination, two-step confirm |
-| ⬜ | Process for urgent security updates | Needs the update system |
+| 🟡 | Security architecture review | `SECURITY.md`, reviewed 2026-12-04. No outside review |
+| ✅ | Web content isolated from app APIs | Website views have no preload or bridge; checked on github.com (`window.orbis`, `require`, `process` all undefined) |
+| ✅ | IPC restricted and validated | Every handler answers only the ORBIS interface showing its own document (`ipc-guard.ts`), and every payload is checked |
+| ✅ | Sandboxing and web security | Every view sandboxed, the interface included (was `sandbox: false`). Electron fuses harden the packaged app. External links: http(s) only |
+| ✅ | Protect stored user data | Files 0600 in a 0700 folder, checked on disk. Cookies encrypted with the keychain (fuse). Damaged copies deleted on clear. Not encrypted against software running as the user; see `SECURITY.md` |
+| ✅ | No hard-coded keys or secrets; none in GitHub | Full history searched 2026-12-04. Secret file types gitignored. gitleaks runs in CI |
+| ✅ | Secure AI provider key handling | Research Assistant key encrypted with the OS keychain (`safeStorage`), main process only, never sent to the interface or logs; IPC sender-checked. See `SECURITY.md` |
+| ✅ | Review third-party dependencies | Four runtime dependencies (React, React DOM, lucide-react, the Anthropic SDK) plus Electron. Dependabot weekly and on advisories |
+| 🟡 | Scan for known vulnerabilities | CI fails on high or critical in shipped code (0 found). Build-tool advisories (`tar`, `minimatch` via electron-builder) await upstream support |
+| ✅ | Telemetry policy | None: no telemetry, analytics or crash reports. Stated in `PRIVACY.md` and Settings → Privacy |
+| ✅ | Consent for data collection | Nothing is collected. The policy commits to asking first if that ever changes |
+| 🟡 👤 | Privacy policy, terms of use | `PRIVACY.md`, `TERMS.md`, readable in Settings → Privacy. Drafts awaiting your approval |
+| ✅ | How users delete their data | Settings → Clear browsing data, plus full removal steps in `PRIVACY.md` |
+| 🟡 | Process for urgent security updates | Written in `SECURITY.md` (private reporting, response targets, release steps). No update check: users learn of fixes from GitHub |
 | ✅ | Website permission prompts | Camera, microphone, location, notifications asked per site and remembered; reset in Settings; USB, serial, clipboard reading, screen capture refused; the ORBIS interface refuses all. macOS usage descriptions added. Verified with a notification request |
 
 ## Phase 8 — Installable application

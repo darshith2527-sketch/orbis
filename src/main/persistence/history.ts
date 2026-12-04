@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { removeQuarantined, writePrivateFile } from './private-file';
 import type { BrowserState, HistoryEntry, NavigationType } from '../../shared/types';
 
 /**
@@ -109,6 +109,7 @@ export class HistoryStore {
 
   /** Forget every visit up to now, and write that to disk immediately. */
   clear(): void {
+    removeQuarantined(this.file);
     this.visits.clear();
     this.cleared = this.now();
     this.dirty = true;
@@ -144,16 +145,13 @@ export class HistoryStore {
     if (kept.length < this.visits.size) {
       this.visits = new Map(kept.map((v) => [v.id, v]));
     }
-    mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
     const body = {
       version: HISTORY_VERSION,
       savedAt: this.now(),
       clearedBefore: this.cleared,
       visits: kept,
     };
-    writeFileSync(tmp, JSON.stringify(body));
-    renameSync(tmp, this.file);
+    writePrivateFile(this.file, JSON.stringify(body));
   }
 
   private schedule(): void {

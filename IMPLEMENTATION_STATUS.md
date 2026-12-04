@@ -563,3 +563,58 @@ Verified in the running app (Xvfb, built app, local test pages):
   - With a well-formed test key, the request went to Anthropic. The rejection was shown as "did
     not accept the API key", and the page was listed as source [1].
   - Not verified: a real answer, which needs a real key.
+
+## Phase 7: Security and privacy — 2026-12-04
+
+Hardening (code):
+
+- **The interface view is sandboxed.** It was `sandbox: false`, and now every view is sandboxed.
+  The bridge still works; `require` and `process` are undefined in the interface.
+- **IPC answers only the ORBIS interface.** All handlers go through `handle()`, which checks the
+  sender is the chrome view showing ORBIS's own document (`src/main/ipc-guard.ts`, unit-tested).
+- **External links open only if http(s).** Before, any scheme was passed to the OS.
+- **The interface session refuses permission checks** as well as requests.
+- **The Backspace-is-Back check runs in an isolated world**, so a page cannot fake its answer.
+- **Stored files are owner-only** (`private-file.ts`). Clearing history or bookmarks also deletes
+  the damaged copies ORBIS set aside.
+- **Electron fuses on the packaged app:** no run-as-Node, no `NODE_OPTIONS`, no `--inspect`,
+  cookie encryption, and bundle integrity checking with code loaded only from that bundle. Turning
+  off `grantFileProtocolExtraPrivileges` broke loading the interface, so it was left on.
+- **CI** fails on any high or critical vulnerability in shipped dependencies and runs gitleaks
+  over the full history. Dependabot is configured. Secret file types are gitignored.
+
+Policies: `PRIVACY.md` and `TERMS.md` are drafts awaiting the owner's approval, readable in full in
+Settings → Privacy. `SECURITY.md` gained sections on private reporting, the urgent update process,
+stored data, secrets, the AI key design and dependencies.
+
+Also corrected:
+
+- Settings still listed Workspaces as planned; it now lists Smart tab groups.
+- Settings said 10 invariants; it is 11.
+- The inspector badge showed a hardcoded "10/10" until the first command.
+
+Merged with the Phase 4 commit (`dddb6d9`), which arrived on GitHub during this work and added
+the Research Assistant, tab groups, Time Machine, Focus Mode and Split View:
+
+- Its 18 new IPC handlers now go through the same sender check.
+- `PRIVACY.md`, `TERMS.md`, `SECURITY.md` and Settings describe the assistant as it works: off
+  until a key is entered, nothing sent until you ask, and the key in the keychain.
+
+Tests: 355 passing, including 7 new ones in `tests/unit/security.test.ts`. Typecheck is clean.
+`npm audit --omit=dev` finds 0 vulnerabilities.
+
+Verified in the running app:
+
+- Built app: the bridge is present in the interface, Node globals are absent, and a navigation
+  works.
+- On github.com there is no bridge, `require` or `process`.
+- The data folder is `drwx------` and the JSON files are `-rw-------`.
+- Settings → Privacy shows the policy with all 11 sections and its table.
+- Packaged app (`dist:mac` with the fuses): it loads from `app.asar` and navigates. A macOS pop-up
+  appeared on first launch, probably the keychain asking about the cookie-encryption key.
+
+Not done:
+
+- The `tar` and `minimatch` build-tool advisories. Changing installed packages was not permitted
+  in this session, and the fixes are major versions electron-builder does not yet support.
+- An update check (it would need a server and a policy change).

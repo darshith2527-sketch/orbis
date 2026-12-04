@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { removeQuarantined, writePrivateFile } from './private-file';
 import type { BrowserState, Tab } from '../../shared/types';
 import { DEFAULT_WORKSPACE_ID } from '../engine/state';
 import { validate } from '../engine/validator';
@@ -258,13 +258,15 @@ export class SessionStore {
   }
 
   private write(state: BrowserState): void {
-    mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(toSnapshot(state, this.now())));
-    renameSync(tmp, this.file);
+    writePrivateFile(this.file, JSON.stringify(toSnapshot(state, this.now())));
   }
 
   /** Keep a bad file for inspection instead of overwriting it silently. */
+  /** Delete damaged copies kept aside earlier; they hold old tabs' addresses. */
+  removeDamagedCopies(): void {
+    removeQuarantined(this.file);
+  }
+
   private quarantine(): void {
     try {
       renameSync(this.file, `${this.file}.corrupt-${this.now()}`);

@@ -6,3 +6,12 @@ dist/
 .env
 .env.local
 _to_delete/
+# Secrets never enter the repository.
+.env.*
+*.pem
+*.key
+*.p12
+*.p8
+*.mobileprovision
+credentials*.json
+!.env.example

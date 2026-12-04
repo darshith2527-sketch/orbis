@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { removeQuarantined, writePrivateFile } from './private-file';
 import type { Bookmark } from '../../shared/types';
 
 /**
@@ -100,16 +100,14 @@ export class BookmarkStore {
 
   /** Delete every bookmark. */
   clear(): void {
+    removeQuarantined(this.file);
     this.items = [];
     this.save();
   }
 
   private save(): void {
-    mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
     const body = { version: BOOKMARKS_VERSION, savedAt: this.now(), bookmarks: this.items };
-    writeFileSync(tmp, JSON.stringify(body));
-    renameSync(tmp, this.file);
+    writePrivateFile(this.file, JSON.stringify(body));
   }
 
   private quarantine(): void {
@@ -148,9 +146,11 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 function isBookmark(v: unknown): v is Bookmark {
   return (
     isRecord(v) &&
-    typeof v.id === 'string' && /^bm-\d{1,9}$/.test(v.id) &&
+    typeof v.id === 'string' &&
+    /^bm-\d{1,9}$/.test(v.id) &&
     isWebUrl(v.url) &&
     typeof v.title === 'string' &&
-    typeof v.createdAt === 'number' && Number.isFinite(v.createdAt)
+    typeof v.createdAt === 'number' &&
+    Number.isFinite(v.createdAt)
   );
 }

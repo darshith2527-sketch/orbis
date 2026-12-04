@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { removeQuarantined, writePrivateFile } from './private-file';
 import type { PermissionDecision, PermissionKind, SitePermissions } from '../../shared/types';
 
 /**
@@ -80,6 +80,7 @@ export class PermissionStore {
 
   /** Forget every decision for every site. */
   clear(): void {
+    removeQuarantined(this.file);
     this.sites.clear();
     this.save();
   }
@@ -92,15 +93,12 @@ export class PermissionStore {
   }
 
   private save(): void {
-    mkdirSync(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
     const body = {
       version: PERMISSIONS_VERSION,
       savedAt: this.now(),
       sites: Object.fromEntries(this.sites),
     };
-    writeFileSync(tmp, JSON.stringify(body));
-    renameSync(tmp, this.file);
+    writePrivateFile(this.file, JSON.stringify(body));
   }
 
   private quarantine(): void {

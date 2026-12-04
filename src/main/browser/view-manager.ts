@@ -154,8 +154,10 @@ export class ViewManager {
         !input.alt &&
         !input.shift
       ) {
+        // In an isolated world: it sees the page's DOM but not the page's
+        // scripts, so a page cannot fake its answer by redefining properties.
         void wc
-          .executeJavaScript(BACKSPACE_IS_BACK, false)
+          .executeJavaScriptInIsolatedWorld(ISOLATED_WORLD, [{ code: BACKSPACE_IS_BACK }], false)
           .then((back: unknown) => {
             if (back === true) this.deps.onShortcut?.('[');
           })
@@ -628,6 +630,9 @@ function sameAddress(a: string, b: string): boolean {
  * mean something — a field, an editable region, a canvas (games, design
  * tools), an embedded frame or plugin, or a widget that claims the keyboard.
  */
+/** A world of ORBIS's own inside each page, apart from the page's scripts. */
+const ISOLATED_WORLD = 1001;
+
 const BACKSPACE_IS_BACK = `(() => {
   const el = document.activeElement;
   if (!el || el === document.body || el === document.documentElement) return true;

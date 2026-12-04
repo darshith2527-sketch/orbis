@@ -27,3 +27,24 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  security:
+    name: Dependency audit and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history, so a secret committed and later removed is still found
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # What ships inside the app must have no known high or critical vulnerability.
+      - run: npm audit --omit=dev --audit-level=high
+      # Build tools are reported but do not fail the build; see SECURITY.md.
+      - run: npm audit --audit-level=critical || true
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
