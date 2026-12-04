@@ -618,3 +618,19 @@ Not done:
 - The `tar` and `minimatch` build-tool advisories. Changing installed packages was not permitted
   in this session, and the fixes are major versions electron-builder does not yet support.
 - An update check (it would need a server and a policy change).
+
+## Opening the page a tab already shows is a reload — 2026-12-04
+
+Before, if a tab showed GitHub and you went Home and opened GitHub again, a second GitHub entry was
+added, so Back went to the same page. Now, as in Chrome, opening the page the tab already shows
+reloads it: no new entry, and the forward branch is kept. The decision is
+`isSameEntryVisit` in `src/main/engine/navigation.ts`; addresses are compared after normalising, so
+`github.com` matches `https://github.com/`. It does not apply when the Start page was reached by
+Back; there the path starts over. The navigate handler dispatches `RELOADED` for this case.
+
+Tests: 3 new in `tests/unit/url-replaced.test.ts`, 358 in total, all passing. Typecheck is clean.
+
+Verified in the running app (fresh profile):
+
+- GitHub → Home → GitHub: the tab has 1 entry, the log shows `RELOADED`, and the page is shown.
+- Back then went to the Start page, with Forward enabled.

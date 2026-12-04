@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BrowserEngine } from '../../src/main/engine/dispatcher';
 import { fakeClock } from '../../src/main/engine/clock';
 import { canBackToStart } from '../../src/renderer/lib/destinations';
+import { isSameEntryVisit } from '../../src/main/engine/navigation';
 
 const engine = () => new BrowserEngine(fakeClock());
 const tab = (e: BrowserEngine) => e.getState().tabs[e.getState().activeTabId!];
@@ -126,5 +127,36 @@ describe('a visit from the Start page that Back reached', () => {
     e.dispatch({ type: 'NAVIGATED', url: 'https://github.com' });
     e.dispatch({ type: 'NAVIGATED', url: 'https://youtube.com' });
     expect(e.getState().tabs['tab-1'].entries).toHaveLength(2);
+  });
+});
+
+describe('opening the page the tab already shows', () => {
+  it('is the same entry, whatever form the address is typed in', () => {
+    const e = engine();
+    e.dispatch({ type: 'NAVIGATED', url: 'https://github.com' });
+    expect(isSameEntryVisit(tab(e), 'https://github.com/')).toBe(true);
+    expect(isSameEntryVisit(tab(e), 'github.com')).toBe(true);
+  });
+
+  it('is not the same entry for another page, a hash, an empty tab or bad input', () => {
+    const e = engine();
+    expect(isSameEntryVisit(tab(e), 'https://github.com')).toBe(false);
+    e.dispatch({ type: 'NAVIGATED', url: 'https://github.com' });
+    expect(isSameEntryVisit(tab(e), 'https://github.com/about')).toBe(false);
+    expect(isSameEntryVisit(tab(e), 'https://github.com/#top')).toBe(false);
+    expect(isSameEntryVisit(tab(e), 'javascript:alert(1)')).toBe(false);
+    expect(isSameEntryVisit(null, 'https://github.com')).toBe(false);
+  });
+
+  it('reloading instead keeps the path, its forward branch and every invariant', () => {
+    const e = engine();
+    e.dispatch({ type: 'NAVIGATED', url: 'https://github.com' });
+    e.dispatch({ type: 'NAVIGATED', url: 'https://example.com' });
+    e.dispatch({ type: 'BACK' });
+    expect(isSameEntryVisit(tab(e), 'github.com')).toBe(true);
+    const { record } = e.dispatch({ type: 'RELOADED' });
+    expect(record.validation.ok).toBe(true);
+    expect(urls(e)).toEqual(['https://github.com/', 'https://example.com/']);
+    expect(tab(e).currentIndex).toBe(0);
   });
 });

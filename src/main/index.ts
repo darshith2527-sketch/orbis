@@ -9,6 +9,7 @@ import {
 } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isSameEntryVisit } from './engine/navigation';
 import { isSafeExternalUrl, isTrustedSender } from './ipc-guard';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
@@ -342,6 +343,15 @@ function registerIpc(): void {
     if (!resolved) return reply(false, 'INVALID_URL');
     if (isBlockedUrl(resolved.url, focusBlocks)) return reply(false, 'BLOCKED_BY_FOCUS');
     const before = activeTab(engine!.getState());
+    // Opening the page the tab already shows is a reload, as in other
+    // browsers: no copy of the page is added behind it.
+    if (!fromStart && isSameEntryVisit(before, resolved.url)) {
+      const { record } = engine!.dispatch({ type: 'RELOADED' });
+      lastRecord = record;
+      if (record.outcome === 'OK') views!.reloadTab(before!.id);
+      syncAndBroadcast();
+      return reply(record.outcome === 'OK', record.reason);
+    }
     const forward = before ? before.entries.slice(fromStart ? 0 : before.currentIndex + 1) : [];
     const { record } = engine!.dispatch({
       type: 'NAVIGATED',

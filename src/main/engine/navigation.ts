@@ -113,6 +113,21 @@ export function redirect(state: BrowserState, params: { url: string }, clock: Cl
 }
 
 /**
+ * Whether visiting `url` in this tab would only show again the page it is on.
+ *
+ * Browsers treat that as a reload: opening the page you are already on adds
+ * no new step, so Back is not left pointing at a copy of the same page. The
+ * forward branch is kept too, since nothing new was visited. Not used for a
+ * visit from the Start page that Back reached: there the tab's path starts over.
+ */
+export function isSameEntryVisit(tab: Tab | null | undefined, url: string): boolean {
+  const entry = tab ? currentEntry(tab) : undefined;
+  if (!entry) return false;
+  const normalised = normaliseUrl(url);
+  return normalised.ok && !!normalised.url && normalised.url === entry.url;
+}
+
+/**
  * The page changed its own address without making a new step: a
  * history.replaceState, or a single-page site settling on its canonical URL as
  * it loads. Chromium keeps one history entry for that, and so does ORBIS —
