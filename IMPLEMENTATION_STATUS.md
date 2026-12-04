@@ -773,3 +773,48 @@ Verified in the packaged app. Built 0.1.0 (ad-hoc, arm64) and a 0.1.1 update, se
 Not verified: a completed in-place install. That needs a Developer ID-signed Mac build, or a
 Windows or Linux machine. The release workflow hasn't run against the real `orbis-releases`
 repository yet; it doesn't exist yet.
+
+## Phase 10: Website and download page — 2026-12-04
+
+Hosting: GitHub Pages on the public `orbis-releases` repository, at
+`https://darshith2527-sketch.github.io/orbis-releases/` until a domain is bought. No framework:
+
+- `site/index.html`: what ORBIS is, signature features, download, system requirements,
+  installation, troubleshooting. `site/partials.html` holds the shared header and footer.
+- `site/download.js`: reads `releases/latest` from GitHub's API in the visitor's browser and
+  offers the installer for their system, with version, release date, file size and SHA-256 (when
+  GitHub provides one). Mac chip from `userAgentData` where the browser reports it, otherwise the
+  visitor chooses, with how to check. No release yet, or GitHub unreachable: the page says so and
+  links to the releases page.
+- `scripts/build-site.mjs` builds `site-dist/`. It generates install, privacy and terms pages from
+  the Markdown files with `scripts/site-markdown.mjs` (escapes everything; no maintainer section),
+  plus a 404 page, `.nojekyll`, and `CNAME` when `SITE_DOMAIN` is set.
+- `scripts/check-site.mjs` checks links, anchors and downloads. `.github/workflows/site.yml`
+  publishes to `gh-pages` on `orbis-releases` and rechecks daily.
+- No cookies, analytics or third-party scripts. A Content-Security-Policy allows only the site's
+  own files and `api.github.com`.
+- Contact and bug links go to `orbis-releases` issues and private security reports, because the
+  source repository is private. `PRIVACY.md`, `TERMS.md` and `SECURITY.md` now point there. The
+  site and terms no longer call ORBIS open source, since its source isn't public.
+- Requirements are taken from the built app: `LSMinimumSystemVersion` 13.0 (macOS Ventura), about
+  280 MB installed.
+
+Screenshots (`site/assets/`) were taken from the packaged app, with a fresh profile and real pages
+(Wikipedia, GitHub, MDN). macOS refused OS screen capture here, and web pages render in separate
+views. So for the browsing shot, Chromium captured the page view and it was laid exactly over the
+page area of the interface before capturing that. The Map, Command Center and Start page shots are
+interface-only, as they appear. A first attempt that mixed two tabs was discarded.
+
+Tests: `tests/unit/site.test.ts` (installer matching, drafts and empty releases, size and date
+formats, OS and chip detection, recommendations, Markdown escaping and conversion).
+
+Verified in the built-in browser:
+
+- No release (the real state today): "No release has been published yet" with the releases link.
+- With the sample release: version, date, sizes and hashes. Recommended download only when the
+  chip is known.
+- At 375 px: no horizontal scroll; the installer rows stack.
+- Install page: the maintainer section is left out, and `#troubleshooting` works. Privacy page:
+  `#updates` works.
+- `check-site.mjs`: internal links and anchors pass. The 4 GitHub addresses on `orbis-releases`
+  return 404 until you create the repository. Downloads can't be checked until a release exists.

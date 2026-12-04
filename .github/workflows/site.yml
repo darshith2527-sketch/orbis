@@ -1,0 +1,72 @@
+name: Website
+
+# Builds the ORBIS website (site/ plus INSTALL.md, PRIVACY.md and TERMS.md) and
+# publishes it to GitHub Pages on the public orbis-releases repository, branch
+# gh-pages. Also checks every link and download once a day, so a broken
+# download is noticed even when nothing here changed. See RELEASING.md →
+# "The website".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'INSTALL.md'
+      - 'PRIVACY.md'
+      - 'TERMS.md'
+      - 'scripts/build-site.mjs'
+      - 'scripts/site-markdown.mjs'
+      - 'scripts/check-site.mjs'
+      - '.github/workflows/site.yml'
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build
+        run: node scripts/build-site.mjs
+        env:
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+      - name: Check internal links
+        run: node scripts/check-site.mjs --offline
+      - name: Check for the publishing token
+        id: token
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$RELEASES_TOKEN" ]; then
+            echo "::warning::RELEASES_TOKEN is not set, so the website was built and checked but not published."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish to orbis-releases (gh-pages)
+        if: steps.token.outputs.ok == 'true' && github.event_name != 'schedule'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          personal_token: ${{ secrets.RELEASES_TOKEN }}
+          external_repository: darshith2527-sketch/orbis-releases
+          publish_branch: gh-pages
+          publish_dir: ./site-dist
+          force_orphan: true
+          user_name: 'github-actions[bot]'
+          user_email: 'github-actions[bot]@users.noreply.github.com'
+          commit_message: 'Website from ${{ github.sha }}'
+      # Every external link and every installer the download section offers.
+      - name: Check external links and downloads
+        run: node scripts/check-site.mjs

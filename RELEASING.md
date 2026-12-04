@@ -81,6 +81,36 @@ artifacts, but publishes nothing.
   Never reuse a version number.
 - A security fix follows the same path, faster; see SECURITY.md → "Urgent security updates".
 
+## The website
+
+The website's source is `site/`. The install guide, privacy policy and terms pages are generated
+from `INSTALL.md`, `PRIVACY.md` and `TERMS.md`, so editing those files updates the site too.
+
+- **Build and preview:** `node scripts/build-site.mjs --dev`, then serve `site-dist/` (for example
+  `python3 -m http.server 8720 --directory site-dist`). Add `?fixture=release` to the address to
+  see the download section with a sample release (`site/dev/release.json`, never published).
+- **Check links:** `node scripts/check-site.mjs` checks every link and anchor, and every installer
+  of the latest release (it fetches the first byte and compares sizes).
+- **Publish:** the Website workflow (`.github/workflows/site.yml`) runs on every push to `main`
+  that touches the site or those documents. It builds, checks internal links, pushes `site-dist/`
+  to the `gh-pages` branch of `orbis-releases` with `RELEASES_TOKEN`, then checks external links
+  and downloads. It also runs every morning to catch a broken download.
+- **Turn on Pages (once):** in `orbis-releases`, Settings → Pages → Source: Deploy from a branch,
+  `gh-pages`, `/ (root)`. The site is then at
+  `https://darshith2527-sketch.github.io/orbis-releases/`.
+- **Contact links:** the site sends bug reports and private security reports to `orbis-releases`
+  (the source repository is private). Keep Issues on there, and turn on Settings → Security →
+  Private vulnerability reporting.
+- **A custom domain:** buy it from any registrar. In the source repository, Settings → Secrets and
+  variables → Actions → Variables, add `SITE_DOMAIN` with the name (for example
+  `orbis.example`). At the registrar, point it at GitHub Pages: a `CNAME` record to
+  `darshith2527-sketch.github.io` for a subdomain such as `www`, or `A` records to
+  185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153 for the bare domain. Run
+  the Website workflow, then in `orbis-releases` → Settings → Pages tick **Enforce HTTPS** once
+  the certificate is issued.
+- **Screenshots** are in `site/assets/` and must be real. Take them from a packaged build; replace
+  them when the interface changes.
+
 ## Testing an update before publishing
 
 An installed ORBIS can be pointed at a local folder instead of GitHub, to test the whole

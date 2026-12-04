@@ -14,6 +14,8 @@ satisfied by our own data structures, not by delegating to Chromium's internal h
 
 To use ORBIS rather than develop it, download an installer and follow [INSTALL.md](INSTALL.md). It needs no Node.js or developer tools.
 
+The website, with downloads for every platform, is at https://darshith2527-sketch.github.io/orbis-releases/ (source in `site/`; see [RELEASING.md → The website](RELEASING.md#the-website)).
+
 ## Requirements
 
 - Node.js 20 or later (developed against Node 22)

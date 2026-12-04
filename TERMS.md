@@ -4,7 +4,7 @@ Draft for the owner's approval. Last updated 4 December 2026.
 
 ## The software
 
-ORBIS is free, open-source software, released under the MIT License (see the `LICENSE` file or the `license` field in `package.json`). That license governs your rights to use, copy, change and share ORBIS. These terms add nothing that conflicts with it.
+ORBIS is free software, released under the MIT License (see the `LICENSE` file or the `license` field in `package.json`). That license governs your rights to use, copy, change and share ORBIS. These terms add nothing that conflicts with it.
 
 ## No warranty
 
@@ -36,4 +36,4 @@ These terms may change, and changes are published with the source code. Continui
 
 ## Contact
 
-Open an issue on the ORBIS GitHub repository: https://github.com/darshith2527-sketch/orbis/issues.
+Open an issue at https://github.com/darshith2527-sketch/orbis-releases/issues.

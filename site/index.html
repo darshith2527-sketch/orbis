@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>ORBIS — a desktop browser that remembers how you got there</title>
+    <meta
+      name="description"
+      content="ORBIS is a free desktop browser for macOS, Windows and Linux with its own navigation-history engine, a Visual History Map, a Command Center, workspaces and no telemetry."
+    />
+    <meta property="og:title" content="ORBIS — The web, connected." />
+    <meta
+      property="og:description"
+      content="A free desktop browser with its own navigation-history engine. No telemetry."
+    />
+    <meta property="og:image" content="assets/browse.jpg" />
+    <link rel="icon" href="assets/favicon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!--#header-->
+
+    <main id="main">
+      <section class="hero">
+        <div class="wrap hero-inner">
+          <img class="hero-icon" src="assets/icon.png" alt="" width="96" height="96" />
+          <h1>The web, connected.</h1>
+          <p class="lede">
+            ORBIS is a desktop browser that keeps its own record of where you have been: every tab
+            has its own Back and Forward, checked after every action, and you can see your
+            browsing as a map. It is free, and it sends nothing about you to anyone.
+          </p>
+          <div class="hero-actions">
+            <a class="button accent large" href="#download">Download ORBIS</a>
+            <a class="button large" href="#features">See what it does</a>
+          </div>
+          <p class="hint">For macOS, Windows and Linux.</p>
+        </div>
+        <div class="wrap">
+          <figure class="shot hero-shot">
+            <img
+              src="assets/browse.jpg"
+              width="1600"
+              height="992"
+              alt="ORBIS showing a Wikipedia article. The engine panel on the right lists this tab's path: Web browser, then World Wide Web (current), then Hyperlink (ahead)."
+            />
+            <figcaption>
+              A real ORBIS window. On the right, this tab's own history: where you came from, where
+              you are, and the page Forward will return to.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="what" class="wrap section">
+        <h2>What ORBIS is</h2>
+        <div class="columns">
+          <p>
+            Chromium draws the web pages, the same engine as Chrome and Edge, so websites work as
+            you expect. ORBIS owns everything around them: the tabs, the history, and what Back
+            and Forward do.
+          </p>
+          <p>
+            Its history engine keeps one list of pages per tab and a marker for where you are.
+            After every action it checks twelve rules, such as "Forward only exists after Back",
+            and the engine panel shows the result. That is why Back in ORBIS goes where you expect,
+            even on sites that rewrite their address as you scroll or filter.
+          </p>
+        </div>
+      </section>
+
+      <section id="features" class="section features">
+        <div class="wrap">
+          <h2>Signature features</h2>
+
+          <article class="feature">
+            <div class="feature-text">
+              <h3>Visual History Map</h3>
+              <p>
+                Every page you visited, grouped by site, with a line for each navigation you
+                actually made. Filter it, zoom it, and open any page again from the map.
+              </p>
+            </div>
+            <figure class="shot">
+              <img
+                src="assets/map.jpg"
+                width="1600"
+                height="992"
+                loading="lazy"
+                alt="The Visual History Map: a list of visited pages grouped by site beside a graph linking pages on en.wikipedia.org, github.com and developer.mozilla.org."
+              />
+            </figure>
+          </article>
+
+          <article class="feature reverse">
+            <div class="feature-text">
+              <h3>Command Center</h3>
+              <p>
+                Press <kbd>⌘K</kbd> or <kbd>Ctrl+K</kbd> and type. Open tabs, bookmarks, history
+                and web search in one list, without reaching for the mouse. Shortcuts work even
+                while a web page has focus.
+              </p>
+            </div>
+            <figure class="shot">
+              <img
+                src="assets/command.jpg"
+                width="1600"
+                height="992"
+                loading="lazy"
+                alt="The Command Center open over the browser, listing a web search, an open tab and pages from history that match the word wiki."
+              />
+            </figure>
+          </article>
+
+          <article class="feature">
+            <div class="feature-text">
+              <h3>A start page that knows your browsing</h3>
+              <p>
+                Your sites, recent pages and a week of activity, from data that stays on your
+                computer.
+              </p>
+            </div>
+            <figure class="shot">
+              <img
+                src="assets/start.jpg"
+                width="1600"
+                height="992"
+                loading="lazy"
+                alt="The ORBIS start page with a search box, site shortcuts, quick actions, a browsing activity chart and recent sites."
+              />
+            </figure>
+          </article>
+
+          <ul class="feature-list">
+            <li>
+              <h3>Workspaces and tab groups</h3>
+              <p>Keep work, study and personal browsing apart, each with its own set of tabs.</p>
+            </li>
+            <li>
+              <h3>Split View</h3>
+              <p>Two tabs side by side, each with its own history.</p>
+            </li>
+            <li>
+              <h3>Session Time Machine</h3>
+              <p>Snapshots of your open tabs, so you can go back to how things were.</p>
+            </li>
+            <li>
+              <h3>Focus Mode</h3>
+              <p>A timed session that blocks the sites you choose and hides distractions.</p>
+            </li>
+            <li>
+              <h3>Research Assistant</h3>
+              <p>
+                Ask Claude about the pages you have open, with your own Anthropic API key. Nothing
+                is sent until you ask.
+              </p>
+            </li>
+            <li>
+              <h3>Private by design</h3>
+              <p>
+                No account, no telemetry, no analytics. Sites ask before using your camera,
+                microphone or location.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="download" class="wrap section">
+        <h2>Download</h2>
+        <div id="download-panel" class="download-panel" aria-live="polite">
+          <p class="hint">Loading the latest release from GitHub…</p>
+          <noscript>
+            <p>
+              The download list needs JavaScript. Without it, get ORBIS from the
+              <a href="https://github.com/darshith2527-sketch/orbis-releases/releases"
+                >releases page</a
+              >.
+            </p>
+          </noscript>
+        </div>
+        <p class="hint">
+          ORBIS is free to use. Installers come straight from the
+          project's GitHub releases. Releases are not yet signed with an Apple or Microsoft
+          certificate, so your system may warn the first time you open ORBIS; the
+          <a href="install.html">installation guide</a> shows what to do.
+        </p>
+      </section>
+
+      <section id="requirements" class="wrap section">
+        <h2>System requirements</h2>
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th>System</th>
+                <th>Requirement</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>macOS</td>
+                <td>macOS 13 Ventura or later, on Apple Silicon (M1 or later) or Intel</td>
+              </tr>
+              <tr>
+                <td>Windows</td>
+                <td>Windows 10 or 11, 64-bit (x64)</td>
+              </tr>
+              <tr>
+                <td>Linux</td>
+                <td>
+                  64-bit (x86_64) desktop Linux. The <code>.deb</code> is for Debian, Ubuntu and
+                  their derivatives; the AppImage runs on most distributions
+                </td>
+              </tr>
+              <tr>
+                <td>Disk space</td>
+                <td>About 300 MB, plus room for the websites you visit to store data</td>
+              </tr>
+              <tr>
+                <td>Internet</td>
+                <td>Needed to browse; ORBIS itself works offline</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">
+          ORBIS has been tested most on macOS. The Windows and Linux versions are built and tested
+          automatically on every release, but have had less use on real machines so far; please
+          report anything that goes wrong.
+        </p>
+      </section>
+
+      <section id="install" class="wrap section">
+        <h2>Installing</h2>
+        <div class="steps">
+          <div class="step">
+            <h3>macOS</h3>
+            <ol>
+              <li>Open the <code>.dmg</code> and drag ORBIS onto Applications.</li>
+              <li>
+                Open ORBIS. If macOS says it can't check the app, open System Settings → Privacy
+                &amp; Security and click <strong>Open Anyway</strong>.
+              </li>
+            </ol>
+          </div>
+          <div class="step">
+            <h3>Windows</h3>
+            <ol>
+              <li>Run the <code>.exe</code> and follow the installer.</li>
+              <li>If SmartScreen warns, click <strong>More info → Run anyway</strong>.</li>
+            </ol>
+          </div>
+          <div class="step">
+            <h3>Linux</h3>
+            <ol>
+              <li>AppImage: <code>chmod +x ORBIS-*.AppImage</code>, then run it.</li>
+              <li>.deb: <code>sudo apt install ./ORBIS-*.deb</code>.</li>
+            </ol>
+          </div>
+        </div>
+        <p><a href="install.html">Full installation guide</a>: updating, where your data is kept, and uninstalling.</p>
+      </section>
+
+      <section id="troubleshooting" class="wrap section">
+        <h2>Troubleshooting</h2>
+        <dl class="faq">
+          <dt>macOS says ORBIS "is damaged and can't be opened"</dt>
+          <dd>
+            Use <strong>Open Anyway</strong> in System Settings → Privacy &amp; Security. If the
+            message stays, download the file again.
+          </dd>
+          <dt>ORBIS opens and immediately closes</dt>
+          <dd>
+            Another copy is already running, possibly hidden. ORBIS runs one copy at a time and
+            brings the existing window forward. Check the Dock, taskbar or Activity Monitor.
+          </dd>
+          <dt>Websites stop loading after an update (macOS)</dt>
+          <dd>
+            A keychain question for "ORBIS Safe Storage" may be waiting behind other windows.
+            Answer it with <strong>Always Allow</strong>.
+          </dd>
+          <dt>Something else</dt>
+          <dd>
+            See the <a href="install.html#troubleshooting">full troubleshooting guide</a>, or
+            <a href="https://github.com/darshith2527-sketch/orbis-releases/issues/new">report a bug</a>
+            with your system, your ORBIS version (Settings → Updates) and what happened.
+          </dd>
+        </dl>
+      </section>
+    </main>
+
+    <!--#footer-->
+    <script type="module" src="download.js"></script>
+  </body>
+</html>

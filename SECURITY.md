@@ -5,8 +5,9 @@ finishing task.
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: on https://github.com/darshith2527-sketch/orbis open the
-**Security** tab, then **Report a vulnerability**. Please don't open a public issue for a security
+Report it privately through GitHub at
+https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new (the public releases
+repository's **Security** tab → **Report a vulnerability**). Please don't open a public issue for a security
 problem.
 
 What to expect:

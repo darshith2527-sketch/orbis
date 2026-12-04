@@ -188,8 +188,17 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| 👤 | Domain | |
-| ⬜ | Landing page, features, real screenshots, download section, OS detection, version/date/size, requirements, install and troubleshooting help, privacy and terms, contact and bug links, responsive layout, verified links | |
+| 👤 | Domain | Served at `darshith2527-sketch.github.io/orbis-releases` for now. Buying a domain is yours; then set the `SITE_DOMAIN` variable (RELEASING.md → The website) |
+| ✅ 👤 | Hosting | GitHub Pages on `orbis-releases`, published by `.github/workflows/site.yml`. You create the repository and turn Pages on |
+| ✅ | Landing page, what ORBIS is, signature features | `site/index.html` |
+| ✅ | Genuine screenshots | Four, taken from the packaged app with real pages (`site/assets/`) |
+| ✅ | Download section, OS detection, correct installer | Reads the latest release from GitHub; picks macOS, Windows or Linux, and the Mac chip where the browser reports it |
+| ✅ | Version, release date, file size | From the release, plus each file's SHA-256 where GitHub provides it |
+| ✅ | Requirements, installation, troubleshooting | On the page; full guide generated from `INSTALL.md` |
+| ✅ | Privacy policy and terms | Generated from `PRIVACY.md` and `TERMS.md` |
+| ✅ | Contact and bug reports | Issues and private security reports on `orbis-releases`, since the source repository is private |
+| ✅ | Responsive | Checked at 375 px and desktop widths |
+| 🟡 | Every download link verified | `scripts/check-site.mjs` checks links, anchors and each installer's size, before publishing and daily. Internal links pass; the GitHub links wait for `orbis-releases` to exist and have a release |
 
 ## Phase 11 — Public release
 
@@ -216,7 +225,7 @@ delete, saved across restarts. Verified in the running app.
 
 | | Condition |
 | --- | --- |
-| 🟡 | A stranger can download ORBIS (no download page yet) |
+| 🟡 | A stranger can download ORBIS (site built; goes live once orbis-releases exists) |
 | 🟡 | A stranger can install it (unsigned: macOS warns) |
 | 🟡 | A stranger can launch it (macOS Apple Silicon only) |
 | 🟡 | A stranger can browse |

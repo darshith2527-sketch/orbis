@@ -94,4 +94,4 @@ Changes are published with the app's source code. If a version of ORBIS ever sta
 
 ## Contact
 
-Ask a privacy question by opening an issue on the ORBIS GitHub repository: https://github.com/darshith2527-sketch/orbis/issues. To report a security problem privately, see SECURITY.md.
+Ask a privacy question by opening an issue at https://github.com/darshith2527-sketch/orbis-releases/issues. To report a security problem privately, use https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new.
