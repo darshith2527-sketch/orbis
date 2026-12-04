@@ -8,9 +8,9 @@
  * notes; the user reads it, edits it and decides whether to submit it.
  */
 
-/** Where issues for ORBIS are filed: the public releases repository. */
-export const ISSUES_URL = 'https://github.com/darshith2527-sketch/orbis-releases/issues';
-export const WEBSITE_URL = 'https://darshith2527-sketch.github.io/orbis-releases/';
+/** Where issues for ORBIS are filed. */
+export const ISSUES_URL = 'https://github.com/darshith2527-sketch/orbis/issues';
+export const WEBSITE_URL = 'https://darshith2527-sketch.github.io/orbis/';
 
 /** Problems kept: the most recent, and none older than this. */
 export const MAX_PROBLEMS = 50;

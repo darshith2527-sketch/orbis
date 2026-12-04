@@ -113,7 +113,7 @@ describe('release notes', () => {
 describe('the release page', () => {
   it('is in the public releases repository', () => {
     expect(releasePageUrl('1.2.0-beta.1')).toBe(
-      'https://github.com/darshith2527-sketch/orbis-releases/releases/tag/v1.2.0-beta.1',
+      'https://github.com/darshith2527-sketch/orbis/releases/tag/v1.2.0-beta.1',
     );
   });
 });

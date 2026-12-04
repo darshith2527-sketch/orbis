@@ -29,8 +29,8 @@ browsing in order and finding your way back through it.
 ## Download
 
 Get ORBIS for macOS, Windows or Linux from the
-[download page](https://darshith2527-sketch.github.io/orbis-releases/) or the
-[releases](https://github.com/darshith2527-sketch/orbis-releases/releases). It needs no developer
+[download page](https://darshith2527-sketch.github.io/orbis/) or the
+[releases](https://github.com/darshith2527-sketch/orbis/releases). It needs no developer
 tools.
 
 [INSTALL.md](INSTALL.md) covers installing (including the one-time "unidentified developer" step on
@@ -41,8 +41,8 @@ macOS), [checking your download](INSTALL.md#checking-your-download), updating, u
 
 In ORBIS, **Help → Report a Problem…** or **Suggest a Feature…** opens a GitHub issue with your
 version and system filled in; you see everything before you submit it. You can also open an
-[issue](https://github.com/darshith2527-sketch/orbis-releases/issues) directly. Report security
-problems [privately](https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new)
+[issue](https://github.com/darshith2527-sketch/orbis/issues) directly. Report security
+problems [privately](https://github.com/darshith2527-sketch/orbis/security/advisories/new)
 (see [SECURITY.md](SECURITY.md)).
 
 Changes in each version are in [CHANGELOG.md](CHANGELOG.md).

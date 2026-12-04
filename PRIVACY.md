@@ -101,4 +101,4 @@ ORBIS has no crash reporting: nothing is sent when something goes wrong. It note
 
 **Report a problem** (in Settings or the Help menu) opens a new GitHub issue in your own web browser, filled in with your ORBIS version, your system and those notes. You can read and change everything before submitting, and nothing is sent unless you submit it. Issues on GitHub are public.
 
-Ask a privacy question by opening an issue at https://github.com/darshith2527-sketch/orbis-releases/issues. To report a security problem privately, use https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new.
+Ask a privacy question by opening an issue at https://github.com/darshith2527-sketch/orbis/issues. To report a security problem privately, use https://github.com/darshith2527-sketch/orbis/security/advisories/new.

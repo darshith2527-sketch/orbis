@@ -36,4 +36,4 @@ These terms may change, and changes are published with the source code. Continui
 
 ## Contact
 
-Open an issue at https://github.com/darshith2527-sketch/orbis-releases/issues.
+Open an issue at https://github.com/darshith2527-sketch/orbis/issues.

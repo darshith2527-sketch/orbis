@@ -6,8 +6,8 @@ finishing task.
 ## Reporting a vulnerability
 
 Report it privately through GitHub at
-https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new (the public releases
-repository's **Security** tab → **Report a vulnerability**). Please don't open a public issue for a security
+https://github.com/darshith2527-sketch/orbis/security/advisories/new (the repository's
+**Security** tab → **Report a vulnerability**). Please don't open a public issue for a security
 problem.
 
 What to expect:
@@ -46,10 +46,10 @@ A fix reaches users as a new release, which ORBIS offers through its update chec
 Built on electron-updater (`src/main/updates.ts`).
 
 - **Consent.** No request until the user says yes on first launch; Check now works by hand.
-- **Source.** Releases come only from the public repository `darshith2527-sketch/orbis-releases`
-  over HTTPS. The address is fixed in the app at build time (`app-update.yml`). Publishing there
-  needs a token held only as the `RELEASES_TOKEN` GitHub secret, and every release is a draft
-  until the maintainer publishes it.
+- **Source.** Releases come only from the public repository `darshith2527-sketch/orbis`
+  over HTTPS. The address is fixed in the app at build time (`app-update.yml`). Only the Release
+  workflow can publish there (with the repository's own short-lived token), and every release is
+  a draft until the maintainer publishes it.
 - **Integrity.** Each download is checked against the SHA-512 in the release manifest and
   discarded if it differs. Verified: a manifest with a wrong checksum was refused.
 - **Authenticity.** On macOS, Apple's updater installs only an app signed by the same Developer ID

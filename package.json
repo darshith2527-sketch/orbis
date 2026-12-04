@@ -126,7 +126,7 @@
       {
         "provider": "github",
         "owner": "darshith2527-sketch",
-        "repo": "orbis-releases",
+        "repo": "orbis",
         "releaseType": "draft"
       }
     ]

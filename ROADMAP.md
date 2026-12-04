@@ -176,7 +176,7 @@ delete, saved across restarts. Verified in the running app.
 | --- | --- | --- |
 | ✅ | Versioning | SemVer, `v` tags, betas as `X.Y.Z-beta.N`; `RELEASING.md` |
 | ✅ | Release channels | Stable and Beta, chosen in Settings → Updates; never downgrades |
-| ✅ 👤 | Distribution | Release workflow drafts releases in the public `orbis-releases` repository. You create that repository and the `RELEASES_TOKEN` secret |
+| ✅ | Distribution | Release workflow drafts releases in this repository's Releases (decided 2026-12-04: one public repository instead of a separate `orbis-releases`) |
 | ✅ | Check, notify, release notes | Asked once on first launch; checks at most every 6 hours; bar under the toolbar with What's new; notes from `CHANGELOG.md` |
 | ✅ | Download and verify | SHA-512 against the manifest. Verified: a tampered checksum is refused |
 | 🟡 👤 | Install in place | Windows (NSIS) and Linux AppImage by electron-updater; not yet run on those systems. macOS needs a Developer ID build: until then ORBIS opens the release page. Verified that macOS refuses a differently signed update |
@@ -188,36 +188,36 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| 👤 | Domain | Served at `darshith2527-sketch.github.io/orbis-releases` for now. Buying a domain is yours; then set the `SITE_DOMAIN` variable (RELEASING.md → The website) |
-| ✅ 👤 | Hosting | GitHub Pages on `orbis-releases`, published by `.github/workflows/site.yml`. You create the repository and turn Pages on |
+| 👤 | Domain | Served at `darshith2527-sketch.github.io/orbis` for now. Buying a domain is yours; then set the `SITE_DOMAIN` variable (RELEASING.md → The website) |
+| ✅ | Hosting | GitHub Pages on this repository (Source: GitHub Actions), published by `.github/workflows/site.yml` |
 | ✅ | Landing page, what ORBIS is, signature features | `site/index.html` |
 | ✅ | Genuine screenshots | Four, taken from the packaged app with real pages (`site/assets/`) |
 | ✅ | Download section, OS detection, correct installer | Reads the latest release from GitHub; picks macOS, Windows or Linux, and the Mac chip where the browser reports it |
 | ✅ | Version, release date, file size | From the release, plus each file's SHA-256 where GitHub provides it |
 | ✅ | Requirements, installation, troubleshooting | On the page; full guide generated from `INSTALL.md` |
 | ✅ | Privacy policy and terms | Generated from `PRIVACY.md` and `TERMS.md` |
-| ✅ | Contact and bug reports | Issues and private security reports on `orbis-releases`, since the source repository is private |
+| ✅ | Contact and bug reports | Issues and private security reports on this repository |
 | ✅ | Responsive | Checked at 375 px and desktop widths |
-| 🟡 | Every download link verified | `scripts/check-site.mjs` checks links, anchors and each installer's size, before publishing and daily. Internal links pass; the GitHub links wait for `orbis-releases` to exist and have a release |
+| 🟡 | Every download link verified | `scripts/check-site.mjs` checks links, anchors and each installer's size, before publishing and daily. Internal links pass; the GitHub links wait for the repository to be public and have a release |
 
 ## Phase 11 — Public release
 
 | | Item | Notes |
 | --- | --- | --- |
-| 👤 | Public GitHub repositories | Create the public `orbis-releases` (installers, website, issues), and flip this source repository to public when ready (MIT, `LICENSE`). Both are account actions; see RELEASING.md → One-time setup |
+| 👤 | Public GitHub repository | Make this repository public (Settings → General → Change visibility); Pages source is already GitHub Actions. No second repository or token needed |
 | ✅ | Clean repository, no secrets | Full history scanned on 2026-12-04 for API keys, tokens, private keys and `.env` files: none. CI also runs a secret scan on every push. Stale working note `HANDOFF.md` removed |
 | ✅ | README | Opens with what ORBIS is, what it does, download, feedback; developer material follows |
 | ✅ | Installation and usage docs | `INSTALL.md`: install per system, checking a download, using ORBIS, updating, uninstalling, troubleshooting. Also the website's install page |
-| 👤 | Release tag | `v0.1.0` ready: version, notes (`CHANGELOG.md` → 0.1.0) and workflow are in place. Tag once `orbis-releases` and `RELEASES_TOKEN` exist, so the run can draft the release |
+| 👤 | Release tag | `v0.1.0` ready: version, notes (`CHANGELOG.md` → 0.1.0) and workflow are in place. Tag once the repository is public |
 | ✅ | Release builds for every platform | The Release workflow builds macOS (Apple Silicon and Intel), Windows and Linux (AppImage, .deb). Verified by a full run: all three succeed |
-| 🟡 👤 | Upload to the release page | The workflow drafts the release in `orbis-releases` with every file; needs `RELEASES_TOKEN`. Publishing the draft is a click |
+| ✅ 👤 | Upload to the release page | The workflow drafts the release here with every file. Publishing the draft is a click |
 | ✅ | Download integrity | Each release gets `SHA256SUMS.txt`; update manifests carry SHA-512, which ORBIS checks before installing. Verified: the Linux manifest's SHA-512 matches the files, and `sha256sum --check` passes. How to check by hand: INSTALL.md |
 | ✅ | Test each installer | Each platform's job installs its own installer the way a user would (dmg copy, silent NSIS install, AppImage, `apt install` of the .deb), starts it, opens a page and checks the engine (`scripts/smoke-test.mjs`); no draft unless all pass. Verified in CI on all three, and by hand here for the AppImage and the .deb (install, run, uninstall) |
 | ✅ | Release notes | `CHANGELOG.md` → 0.1.0, copied to the release and shown in ORBIS's update bar |
-| 🟡 👤 | Website download links | The site reads the latest release; goes live with `orbis-releases` and Pages. The daily link check fails until then, as expected |
+| 🟡 | Website download links | The site reads the latest release; live once the repository is public and the first release is published |
 | 👤 | Announce | Draft posts written (short, and a Show HN / Reddit / LinkedIn version). Posting is yours |
-| ✅ | Collect feedback | Help → Report a Problem / Suggest a Feature, and Settings → Help and feedback: a pre-filled GitHub issue in the user's browser. Issue forms in `.github/ISSUE_TEMPLATE` (copy them to `orbis-releases` too) |
-| ✅ | Monitor crashes and issues | No telemetry, as promised: processes that stop unexpectedly are noted on the user's computer (`problems.json`, no addresses) and included in a report only if they send one. The ORBIS window reloads itself if it crashes. Watch issues on `orbis-releases` |
+| ✅ | Collect feedback | Help → Report a Problem / Suggest a Feature, and Settings → Help and feedback: a pre-filled GitHub issue in the user's browser. Issue forms in `.github/ISSUE_TEMPLATE` |
+| ✅ | Monitor crashes and issues | No telemetry, as promised: processes that stop unexpectedly are noted on the user's computer (`problems.json`, no addresses) and included in a report only if they send one. The ORBIS window reloads itself if it crashes. Watch this repository's issues |
 
 ## Phase 12 — After launch
 
@@ -233,7 +233,7 @@ delete, saved across restarts. Verified in the running app.
 
 | | Condition |
 | --- | --- |
-| 🟡 | A stranger can download ORBIS (site built; goes live once orbis-releases exists) |
+| 🟡 | A stranger can download ORBIS (site built; live once the repository is public) |
 | 🟡 | A stranger can install it (unsigned: macOS warns) |
 | ✅ | A stranger can launch it (installers tested on macOS, Windows and Linux in CI) |
 | ✅ | A stranger can browse (smoke test opens and records a page on every installed build) |

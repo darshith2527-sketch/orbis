@@ -8,9 +8,9 @@
  * else: no identifier, no usage data. See PRIVACY.md.
  */
 
-/** Where releases are published: a public repository that holds only installers. */
+/** Where releases are published: the public ORBIS repository's Releases. */
 export const RELEASES_OWNER = 'darshith2527-sketch';
-export const RELEASES_REPO = 'orbis-releases';
+export const RELEASES_REPO = 'orbis';
 
 /** How often an automatic check runs while ORBIS stays open. */
 export const CHECK_EVERY_MS = 6 * 60 * 60_000;

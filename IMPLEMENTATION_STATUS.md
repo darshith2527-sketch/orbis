@@ -856,3 +856,10 @@ Verified in the built-in browser:
   - pushing the `v0.1.0` tag and publishing the draft;
   - turning on Pages;
   - announcing.
+
+**Change, same day: one public repository.** At the owner's choice, releases, the website and
+issues now live in this repository, not in a separate `orbis-releases`. The release job drafts
+releases here with the workflow's own token, and the site deploys with GitHub Pages (source:
+GitHub Actions). No personal access token is needed. The update checker, download page, Help menu
+and documents all point here. The site is at `https://darshith2527-sketch.github.io/orbis/` once
+the repository is public.

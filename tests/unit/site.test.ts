@@ -111,7 +111,7 @@ describe('the download section', () => {
 
   it('reads releases only from the public releases repository', () => {
     expect(dl.LATEST_API).toBe(
-      'https://api.github.com/repos/darshith2527-sketch/orbis-releases/releases/latest',
+      'https://api.github.com/repos/darshith2527-sketch/orbis/releases/latest',
     );
   });
 });

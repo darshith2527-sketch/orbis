@@ -4,7 +4,7 @@ ORBIS is a normal desktop app. You don't need Node.js or any developer tools to 
 
 ## Download
 
-Pick the installer for your computer from the [ORBIS releases page](https://github.com/darshith2527-sketch/orbis-releases/releases):
+Pick the installer for your computer from the [ORBIS releases page](https://github.com/darshith2527-sketch/orbis/releases):
 
 | Computer | File |
 | --- | --- |

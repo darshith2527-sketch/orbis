@@ -1,8 +1,8 @@
 name: Release
 
 # Builds installers and update manifests for every platform when a version tag
-# is pushed (see RELEASING.md), and attaches them to a DRAFT release in the
-# public orbis-releases repository. Nothing reaches users until the draft is
+# is pushed (see RELEASING.md), and attaches them to a DRAFT release in this
+# repository. Nothing reaches users until the draft is
 # published by hand. Can also be run by hand from the Actions tab (builds
 # only, no release).
 
@@ -125,8 +125,10 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Draft release in orbis-releases
+    name: Draft release
     needs: build
+    permissions:
+      contents: write
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -145,24 +147,8 @@ jobs:
           cd installers
           sha256sum -- *.dmg *.zip *.exe *.AppImage *.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      # GITHUB_TOKEN can only write to this repository; publishing to the
-      # releases repository needs RELEASES_TOKEN (see RELEASING.md).
-      - name: Check for the publishing token
-        id: token
-        env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          if [ -z "$RELEASES_TOKEN" ]; then
-            echo "::warning::RELEASES_TOKEN is not set, so nothing was published. The installers are attached to this workflow run."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.token.outputs.ok == 'true'
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
-          repository: darshith2527-sketch/orbis-releases
-          token: ${{ secrets.RELEASES_TOKEN }}
           tag_name: ${{ github.ref_name }}
           name: ORBIS ${{ github.ref_name }}
           draft: true

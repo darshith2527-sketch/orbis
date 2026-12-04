@@ -25,10 +25,9 @@ release comes out.
 
 ## Where releases go
 
-Installers and update manifests are published to the public repository
-[`darshith2527-sketch/orbis-releases`](https://github.com/darshith2527-sketch/orbis-releases).
-It holds releases only; the source stays in its own repository. ORBIS reads from it when it checks
-for updates, without any token.
+Installers and update manifests are published as GitHub Releases of this repository,
+[`darshith2527-sketch/orbis`](https://github.com/darshith2527-sketch/orbis/releases). ORBIS reads
+from there when it checks for updates, without any token. The repository must be public.
 
 Each release contains:
 
@@ -43,16 +42,10 @@ Each release contains:
 
 ## One-time setup (maintainer)
 
-1. Create the public repository `orbis-releases` on GitHub, with **Add a README** ticked. It
-   needs at least one commit, because each release's tag is made on its default branch.
-2. Create a fine-grained personal access token: Settings → Developer settings → Fine-grained
-   tokens → Generate. Repository access: only `orbis-releases`. Permissions: Contents → Read and
-   write. Nothing else.
-3. In the **source** repository: Settings → Secrets and variables → Actions → New secret,
-   named `RELEASES_TOKEN`, with that token as the value.
+1. Make this repository public: Settings → General → Danger Zone → Change visibility.
+2. Settings → Pages → Source: **GitHub Actions**.
 
-Without `RELEASES_TOKEN` the workflow still builds every installer and keeps them as workflow
-artifacts, but publishes nothing.
+Nothing else: the workflows publish with the repository's own token.
 
 ## Making a release
 
@@ -68,8 +61,8 @@ artifacts, but publishes nothing.
    ```
 
 4. The Release workflow checks that the tag matches `package.json` and that the changelog has a
-   section for it, runs the tests, builds every platform, and creates a **draft** release in
-   `orbis-releases` with the notes and all files.
+   section for it, runs the tests, builds every platform, and creates a **draft** release here
+   with the notes and all files.
 5. Open the draft, check it, and click **Publish release**. Only then do users' copies of ORBIS
    see it. A draft can be deleted with no effect on anyone.
 
@@ -92,22 +85,19 @@ from `INSTALL.md`, `PRIVACY.md` and `TERMS.md`, so editing those files updates t
 - **Check links:** `node scripts/check-site.mjs` checks every link and anchor, and every installer
   of the latest release (it fetches the first byte and compares sizes).
 - **Publish:** the Website workflow (`.github/workflows/site.yml`) runs on every push to `main`
-  that touches the site or those documents. It builds, checks internal links, pushes `site-dist/`
-  to the `gh-pages` branch of `orbis-releases` with `RELEASES_TOKEN`, then checks external links
-  and downloads. It also runs every morning to catch a broken download.
-- **Turn on Pages (once):** in `orbis-releases`, Settings → Pages → Source: Deploy from a branch,
-  `gh-pages`, `/ (root)`. The site is then at
-  `https://darshith2527-sketch.github.io/orbis-releases/`.
-- **Contact links:** the site sends bug reports and private security reports to `orbis-releases`
-  (the source repository is private). Keep Issues on there, and turn on Settings → Security →
-  Private vulnerability reporting.
+  that touches the site or those documents. It builds, checks internal links, publishes with
+  GitHub Pages, then checks external links and downloads. It also runs every morning to catch a
+  broken download. It can be run by hand from the Actions tab.
+- **The address:** `https://darshith2527-sketch.github.io/orbis/`.
+- **Contact links:** the site sends bug reports and private security reports to this repository.
+  Keep Issues on, and turn on Settings → Security → Private vulnerability reporting.
 - **A custom domain:** buy it from any registrar. In the source repository, Settings → Secrets and
   variables → Actions → Variables, add `SITE_DOMAIN` with the name (for example
   `orbis.example`). At the registrar, point it at GitHub Pages: a `CNAME` record to
   `darshith2527-sketch.github.io` for a subdomain such as `www`, or `A` records to
   185.199.108.153, 185.199.109.153, 185.199.110.153 and 185.199.111.153 for the bare domain. Run
-  the Website workflow, then in `orbis-releases` → Settings → Pages tick **Enforce HTTPS** once
-  the certificate is issued.
+  the Website workflow, then in Settings → Pages tick **Enforce HTTPS** once the certificate is
+  issued.
 - **Screenshots** are in `site/assets/` and must be real. Take them from a packaged build; replace
   them when the interface changes.
 

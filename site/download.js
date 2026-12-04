@@ -7,7 +7,7 @@
 // that leads nowhere.
 
 export const OWNER = 'darshith2527-sketch';
-export const REPO = 'orbis-releases';
+export const REPO = 'orbis';
 export const RELEASES_PAGE = `https://github.com/${OWNER}/${REPO}/releases`;
 export const LATEST_API = `https://api.github.com/repos/${OWNER}/${REPO}/releases/latest`;
 
