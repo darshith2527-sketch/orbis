@@ -47,6 +47,15 @@ describe('only the ORBIS interface may call IPC', () => {
   });
 });
 
+describe('every IPC channel goes through the guard', () => {
+  it('registers handlers only inside handle(), which checks the sender', () => {
+    const main = readFileSync(join(__dirname, '../../src/main/index.ts'), 'utf8');
+    // The one ipcMain.handle is the guard itself; any other would skip it.
+    expect(main.match(/ipcMain\.handle\(/g)).toHaveLength(1);
+    expect(main).not.toMatch(/ipcMain\.on\(/);
+  });
+});
+
 describe('only web addresses open in the system browser', () => {
   it('allows http and https, refuses every other scheme', () => {
     expect(isSafeExternalUrl('https://github.com')).toBe(true);

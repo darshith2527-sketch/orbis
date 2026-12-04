@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrowserEngine, type Action } from '../../src/main/engine/dispatcher';
+import { BrowserEngine, LOG_CAP, type Action } from '../../src/main/engine/dispatcher';
 import { fakeClock } from '../../src/main/engine/clock';
 import { activeTab } from '../../src/main/engine/state';
 import { validate } from '../../src/main/engine/validator';
@@ -7,6 +7,19 @@ import { validate } from '../../src/main/engine/validator';
 const engine = () => new BrowserEngine(fakeClock());
 
 describe('action logging', () => {
+  it('keeps only the newest records, while the count of all actions keeps rising', () => {
+    const e = engine();
+    for (let i = 0; i < LOG_CAP * 2; i++) e.dispatch({ type: 'NAVIGATED', url: `site${i}.com` });
+    const s = e.getState();
+    expect(s.log).toHaveLength(LOG_CAP);
+    expect(s.nextLogSeq - 1).toBe(LOG_CAP * 2 + 1); // and INIT
+    expect(s.log.at(-1)!.seq).toBe(LOG_CAP * 2 + 1);
+    // Still contiguous: the window is the newest records, nothing in between dropped.
+    s.log.forEach((r, i) => i > 0 && expect(r.seq).toBe(s.log[i - 1].seq + 1));
+    // History is the engine's own and is not touched by the log's limit.
+    expect(activeTab(s)!.entries).toHaveLength(LOG_CAP * 2);
+  });
+
   it('logs an INIT record at boot', () => {
     const e = engine();
     expect(e.getState().log).toHaveLength(1);

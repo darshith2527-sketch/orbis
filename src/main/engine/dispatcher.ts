@@ -82,6 +82,14 @@ function logName(action: Action): ActionType {
   }
 }
 
+/**
+ * Newest log records kept in the state. The log is a diagnostic of this run:
+ * the interface shows the latest record, and the count of all actions comes
+ * from nextLogSeq. Unbounded, it grew with every action and was sent whole to
+ * the interface on every change (455 KB after 400 page loads, measured).
+ */
+export const LOG_CAP = 200;
+
 function actedTabOf(state: BrowserState, action: Action): string | null {
   switch (action.type) {
     case 'TAB_SWITCHED':
@@ -181,7 +189,7 @@ export class BrowserEngine {
       validation,
     };
 
-    committed.log = [...committed.log, record];
+    committed.log = [...committed.log.slice(-(LOG_CAP - 1)), record];
     committed.nextLogSeq = record.seq + 1;
     this.state = committed;
 

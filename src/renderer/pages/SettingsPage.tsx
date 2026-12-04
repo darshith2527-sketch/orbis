@@ -65,7 +65,7 @@ export function SettingsPage({
               value="Array of entries plus a current-index marker, per tab"
             />
             <Info label="Invariants checked" value="12, after every action" />
-            <Info label="Actions recorded" value={`${state.log.length} this session`} />
+            <Info label="Actions recorded" value={`${state.nextLogSeq - 1} this session`} />
             <Info
               label="Saved on this computer"
               value="Open tabs, groups, history, bookmarks, session snapshots and site permissions"

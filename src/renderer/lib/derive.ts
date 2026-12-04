@@ -208,6 +208,7 @@ export interface Insights {
   uniqueDomains: number;
   openTabs: number;
   actionsRecorded: number;
+  /** Refused among the newest actions the log still holds (see LOG_CAP). */
   refusedActions: number;
   topDomains: DomainCount[];
   navigationTypes: { type: string; count: number }[];
@@ -244,7 +245,8 @@ export function buildInsights(
     totalPages: entries.length,
     uniqueDomains: domains.length,
     openTabs: state.tabOrder.length,
-    actionsRecorded: state.log.length,
+    // Every action since ORBIS started; the log itself keeps only the newest.
+    actionsRecorded: state.nextLogSeq - 1,
     refusedActions: state.log.filter((r) => r.outcome === 'REFUSED').length,
     topDomains: domains.slice(0, 8),
     navigationTypes: navigationTypeCounts(entries),

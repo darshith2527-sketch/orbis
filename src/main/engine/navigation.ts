@@ -256,7 +256,9 @@ export function updateTitle(
   const t = next.tabs[params.tabId];
   t.entries[t.currentIndex].title = title;
   t.title = title;
-  t.isLoading = false;
+  // Not the end of loading: a page's <title> usually arrives long before the
+  // rest of it. LOAD_STOPPED (did-stop-loading) ends it; clearing it here took
+  // the spinner and Stop away from pages still loading.
 
   return { ok: true, state: next, detail: { tabId: params.tabId, title } };
 }

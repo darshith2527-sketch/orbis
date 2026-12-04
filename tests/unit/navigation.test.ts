@@ -257,6 +257,17 @@ describe('loading state', () => {
     expect(t.currentIndex).toBe(0);
   });
 
+  it('stays on when the title arrives before the page has finished loading', () => {
+    const e = engine();
+    e.dispatch({ type: 'NAVIGATED', url: 'a.com' });
+    const tabId = e.getState().activeTabId!;
+    expect(activeTab(e.getState())!.isLoading).toBe(true);
+    e.dispatch({ type: 'TITLE_UPDATED', tabId, title: 'A' });
+    expect(activeTab(e.getState())!.isLoading).toBe(true);
+    e.dispatch({ type: 'LOAD_STOPPED', tabId });
+    expect(activeTab(e.getState())!.isLoading).toBe(false);
+  });
+
   it('refuses LOAD_STOPPED for a tab that does not exist', () => {
     const e = engine();
     const { record } = e.dispatch({ type: 'LOAD_STOPPED', tabId: 'no-such-tab' });

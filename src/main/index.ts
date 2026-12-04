@@ -639,13 +639,13 @@ function registerIpc(): void {
   });
 
   // Help and feedback.
-  ipcMain.handle(CHANNELS.appInfo, () => appInfo());
-  ipcMain.handle(CHANNELS.listProblems, () => problems?.list() ?? []);
-  ipcMain.handle(CHANNELS.clearProblems, () => {
+  handle(CHANNELS.appInfo, () => appInfo());
+  handle(CHANNELS.listProblems, () => problems?.list() ?? []);
+  handle(CHANNELS.clearProblems, () => {
     problems?.clear();
     return [];
   });
-  ipcMain.handle(CHANNELS.openFeedback, (_e, kind: unknown) => {
+  handle(CHANNELS.openFeedback, (_e, kind: unknown) => {
     if (kind === 'bug' || kind === 'feature') openFeedback(kind);
   });
 
