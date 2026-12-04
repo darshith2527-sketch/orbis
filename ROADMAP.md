@@ -162,8 +162,10 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| ✅ | macOS `.dmg` | Apple Silicon and Intel |
-| 👤 | macOS signing and notarisation | Decided: not for now (no Apple Developer account yet). Gatekeeper rejects the app (checked with `spctl`); `INSTALL.md` explains Open Anyway. Revisit before a wide public release |
+| ✅ | macOS `.dmg` | Apple Silicon and Intel. Both installed from their DMGs and launched: Apple Silicon natively, Intel through Rosetta (binary confirmed `x86_64`) |
+| ✅ | Hardened runtime and entitlements | Required for notarization. On in every build; `signing/entitlements.mac.plist` (JIT, camera, microphone, location, library validation for ad-hoc builds). Hardened build launches |
+| ✅ | Signing and notarization pipeline | `npm run dist:mac` signs with a Developer ID and notarizes when available, otherwise ad-hoc signs and says so. The release workflow does the same from repository secrets. Steps in `INSTALL.md` → For maintainers |
+| 👤 | macOS signing and notarisation (the certificate) | Needs an Apple Developer Program membership and a Developer ID Application certificate; only the account holder can get these. Everything else is ready. Until then Gatekeeper rejects the app (checked with `spctl`) and `INSTALL.md` explains Open Anyway |
 | 🟡 | Windows `.exe` installer | Configured and built on GitHub Actions; not yet installed on a Windows machine |
 | 👤 | Windows signing | Needs a code-signing certificate |
 | 🟡 | Linux `.AppImage` / `.deb` | Configured and built on GitHub Actions; not yet installed on a Linux machine |

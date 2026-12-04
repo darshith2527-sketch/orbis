@@ -21,7 +21,7 @@ On a Mac, to check which kind you have, open the Apple menu → About This Mac a
 1. Open the `.dmg` and drag **ORBIS** onto **Applications**.
 2. Open ORBIS from Applications.
 
-**The first time, macOS blocks it.** ORBIS isn't yet signed with an Apple Developer certificate, so macOS says it can't check the app. To open it anyway:
+**If macOS blocks it the first time.** A release signed and notarized by Apple opens without a warning. Builds without that signature (all builds so far, until the project has an Apple Developer certificate) make macOS say it can't check the app. To open one anyway:
 
 1. Try to open ORBIS once, and close the warning.
 2. Open **System Settings → Privacy & Security**, scroll down to the message about ORBIS, and click **Open Anyway**.
@@ -75,3 +75,60 @@ Removing the app keeps your data, so a reinstall picks up where you left off. To
 - **ORBIS opens and immediately closes.** Another copy of ORBIS is already running, possibly hidden. ORBIS runs one copy at a time and brings the existing window forward. Check the Dock or Activity Monitor.
 - **Websites stop loading after an update (macOS).** A keychain question may be waiting behind other windows. Answer it with **Always Allow**.
 - **Something else.** Open an issue on GitHub with your system, your ORBIS version (in the app's About menu) and what happened.
+
+## For maintainers: signing and notarizing the macOS build
+
+The build is already set up to sign and notarize: hardened runtime, entitlements in
+`signing/entitlements.mac.plist`, and `npm run dist:mac`. What's missing is Apple's side, which
+only the account holder can do.
+
+**One-time setup:**
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) ($99 a year).
+2. Create a **Developer ID Application** certificate. The easiest way is Xcode → Settings →
+   Accounts → your team → Manage Certificates → + → Developer ID Application. It goes into your
+   login keychain.
+3. Create an **app-specific password** for notarization at
+   [account.apple.com](https://account.apple.com) → Sign-In and Security → App-Specific Passwords.
+4. Find your **Team ID** at [developer.apple.com/account](https://developer.apple.com/account) →
+   Membership details.
+
+**Build signed and notarized, on your Mac:**
+
+```bash
+export APPLE_ID="you@example.com"
+export APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"
+export APPLE_TEAM_ID="ABCDE12345"
+npm run dist:mac
+```
+
+The first line of output says what happens: signing with your Developer ID and notarizing, or
+which piece is missing. Notarization uploads the app to Apple and usually takes a few minutes.
+Don't put these values in a file in the repository; `.gitignore` excludes `.env*`.
+
+**Check the result:**
+
+```bash
+spctl --assess --type execute -vv dist/mac-arm64/ORBIS.app
+```
+
+```bash
+xcrun stapler validate dist/mac-arm64/ORBIS.app
+```
+
+`spctl` should report "accepted, source=Notarized Developer ID". `stapler` should report "The
+validate action worked!". Then test on another Mac, or a new user account: download the `.dmg`
+from the release, open it, and ORBIS should launch with no Open Anyway step.
+
+**Signed builds on GitHub:** add these repository secrets (Settings → Secrets and variables →
+Actions). The release workflow then signs and notarizes the macOS installers on every version tag.
+
+| Secret | Value |
+| --- | --- |
+| `CSC_LINK` | Your Developer ID certificate exported as `.p12` (Keychain Access → right-click → Export), then base64-encoded: `base64 -i cert.p12 \| pbcopy` |
+| `CSC_KEY_PASSWORD` | The password you set when exporting the `.p12` |
+| `APPLE_ID` | Your Apple ID email |
+| `APPLE_APP_SPECIFIC_PASSWORD` | The app-specific password |
+| `APPLE_TEAM_ID` | Your Team ID |
+
+Only the macOS job receives these secrets.

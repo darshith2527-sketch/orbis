@@ -694,3 +694,34 @@ Not verified:
 - Install on a truly clean Mac or a new user account.
 - The Windows and Linux installers, which are only buildable on GitHub Actions.
 - The Intel DMG beyond building it.
+
+## macOS: signing and notarization — 2026-12-04
+
+This Mac has no code-signing identities (`security find-identity` found 0), and an Apple Developer
+Program membership can only be set up by the account holder. So everything up to the certificate
+is done:
+
+- **Hardened runtime** is on in every macOS build. Entitlements are in
+  `signing/entitlements.mac.plist`. (`build/` is not writable from these sessions.)
+- **`npm run dist:mac`** now runs `scripts/dist-mac.mjs`. With a Developer ID certificate (in the
+  keychain, or `CSC_LINK`) it signs with it, and notarizes when the Apple credentials are set.
+  Without one it ad-hoc signs, and the first output line says which. Before, removing the fixed
+  `identity: "-"` made electron-builder skip signing entirely, which Apple Silicon can refuse.
+- **Release workflow:** the macOS job gets `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
+  `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` from repository secrets, scoped so the Windows
+  job never sees the Mac certificate.
+- **Docs:** `INSTALL.md` → For maintainers has the one-time Apple setup, the local commands, how to
+  check the result (`spctl`, `stapler`) and the secrets table.
+
+Verified on the built DMGs:
+
+- Installed both from their DMGs, and both signatures are valid.
+- Apple Silicon: `flags=0x10002(adhoc,runtime)`, with all six entitlements present. It launched
+  with no Node.js on the PATH, and the interface works.
+- Intel: confirmed an `x86_64` binary. It launched through Rosetta and the interface works.
+- During the Apple Silicon run a macOS pop-up appeared and GitHub's page did not render. Most
+  likely the keychain question for the cookie key is holding up website storage. It was left for
+  the user to answer.
+
+Not done (needs the certificate): a real Developer ID signature, notarization, stapling, and a
+first launch with no Gatekeeper warning on another Mac.

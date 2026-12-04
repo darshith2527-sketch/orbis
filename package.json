@@ -11,7 +11,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "dist:mac": "electron-vite build && electron-builder --mac --arm64 --x64",
+    "dist:mac": "node scripts/dist-mac.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -57,17 +57,27 @@
       "onlyLoadAppFromAsar": true
     },
     "mac": {
-      "target": "dmg",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "category": "public.app-category.productivity",
-      "identity": "-",
-      "hardenedRuntime": false,
+      "hardenedRuntime": true,
       "extendInfo": {
         "NSCameraUsageDescription": "A website you are using wants to use your camera. ORBIS asks you before any site can.",
         "NSMicrophoneUsageDescription": "A website you are using wants to use your microphone. ORBIS asks you before any site can.",
         "NSLocationUsageDescription": "A website you are using wants to know your location. ORBIS asks you before any site can.",
         "NSLocationWhenInUseUsageDescription": "A website you are using wants to know your location. ORBIS asks you before any site can."
       },
-      "icon": "build/icon.icns"
+      "icon": "build/icon.icns",
+      "gatekeeperAssess": false,
+      "entitlements": "signing/entitlements.mac.plist",
+      "entitlementsInherit": "signing/entitlements.mac.plist"
     },
     "win": {
       "target": [

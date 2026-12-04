@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for ORBIS under the hardened runtime, which notarization requires.
+  Only what a Chromium-based browser needs:
+  - JIT and unsigned executable memory: the V8 JavaScript engine compiles code at run time.
+  - Library validation off: lets Electron's bundled frameworks load when the app is ad-hoc signed
+    (builds made without a Developer ID certificate). Harmless with a Developer ID signature.
+  - Camera, microphone, location: websites can ask for them. ORBIS asks you per site first, and
+    macOS asks you once (Info.plist explains why).
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+  <key>com.apple.security.device.camera</key>
+  <true/>
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+  <key>com.apple.security.personal-information.location</key>
+  <true/>
+</dict>
+</plist>

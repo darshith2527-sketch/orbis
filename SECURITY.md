@@ -83,6 +83,11 @@ Set in `package.json` → `build.electronFuses` and applied when the app is pack
 | `enableEmbeddedAsarIntegrityValidation` | on | the app's code bundle is checked against its recorded hash |
 | `onlyLoadAppFromAsar` | on | code is loaded only from that checked bundle |
 
+**Hardened runtime** is on for every macOS build; notarization requires it. The entitlements
+(`signing/entitlements.mac.plist`) are only what a Chromium browser needs: JIT for V8, camera,
+microphone and location (each still asked per site), and library validation off so ad-hoc signed
+builds can load Electron's frameworks.
+
 `grantFileProtocolExtraPrivileges` is left at its default. Turning it off stopped the interface
 loading from the bundle (`ERR_FILE_NOT_FOUND`).
 

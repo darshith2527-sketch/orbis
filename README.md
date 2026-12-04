@@ -29,17 +29,16 @@ npm run dev          # launches ORBIS
 Other scripts:
 
 ```bash
-npm test             # 267 unit and integration tests
+npm test             # unit and integration tests
 npm run typecheck    # strict TypeScript across main, preload and renderer
 npm run build        # production build into out/
-npm run dist:mac     # unsigned Apple Silicon .dmg into dist/
+npm run dist:mac     # macOS .dmg for Apple Silicon and Intel into dist/
 ```
 
-The .dmg is ad-hoc signed, not notarized: on first open macOS blocks it. Right-click the app →
-Open, or allow it in System Settings → Privacy & Security. Removing that step needs an Apple
-Developer Program membership (a Developer ID certificate); electron-builder then signs and
-notarizes automatically when `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are
-set. `npm run icon` regenerates the app icon from `build/icon.svg`.
+`dist:mac` signs with your Developer ID certificate and notarizes with Apple when both are
+available. Without them it falls back to an ad-hoc signature and says so. How to set that up:
+[INSTALL.md → For maintainers](INSTALL.md#for-maintainers-signing-and-notarizing-the-macos-build).
+`npm run icon` regenerates the app icon from `build/icon.svg`.
 
 ## Environments
 
