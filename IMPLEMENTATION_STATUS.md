@@ -818,3 +818,41 @@ Verified in the built-in browser:
   `#updates` works.
 - `check-site.mjs`: internal links and anchors pass. The 4 GitHub addresses on `orbis-releases`
   return 404 until you create the repository. Downloads can't be checked until a release exists.
+
+## Phase 11: public release preparation — 2026-12-04
+
+- **Secrets.** Scanned the whole history for Anthropic, GitHub, AWS, Google and Slack keys, private
+  keys and `.env` or certificate files. None were found. Every commit uses the project's public
+  author address.
+- **Installers tested as a user would.** `scripts/smoke-test.mjs` starts an installed ORBIS and
+  checks:
+  - the interface loads;
+  - the engine answers;
+  - a local page opens and is recorded;
+  - every invariant passes.
+
+  It then quits. Run here by hand on both Linux installers:
+  - the AppImage, and the `.deb` installed with `apt`: all 7 checks passed;
+  - the `.deb` also uninstalled cleanly.
+- **Release workflow.** It now installs and tests each platform's own installer before drafting
+  the release, and adds `SHA256SUMS.txt`.
+  - Its first full run found two release blockers, both fixed:
+    - an empty `CSC_LINK` broke the unsigned macOS build;
+    - Windows read the release-notes option as a file name.
+  - It also found the Windows test failure that had made CI red since Phase 7: the file-permission
+    tests checked Unix modes, which Windows doesn't have.
+  - Final run: macOS, Windows and Linux all built, installed and passed. CI is green on all three.
+- **Integrity.** The SHA-512 values in the update manifest match the Linux files, and
+  `sha256sum --check` passes.
+- **Feedback without telemetry.** Help → Report a Problem and Suggest a Feature open a
+  pre-filled GitHub issue in the user's browser.
+  - Unexpected process exits are noted in `problems.json`, on the user's computer and without
+    addresses.
+  - The ORBIS window reloads itself if its renderer dies.
+  - Issue forms are added. 400 tests pass.
+- **Not done here (account actions):**
+  - creating `orbis-releases` and `RELEASES_TOKEN`;
+  - making the source public;
+  - pushing the `v0.1.0` tag and publishing the draft;
+  - turning on Pages;
+  - announcing.

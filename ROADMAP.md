@@ -204,36 +204,44 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| 👤 | Make the GitHub repository public | Decided: open source (MIT, `LICENSE`). Flip the repository to public on GitHub when ready; history checked for secrets on 2026-12-04, none found |
-| 🟡 | Clean repository, no secrets | None committed |
-| 🟡 | README | Developer-oriented; needs a user section |
-| ⬜ | Install and usage docs, release tag, release builds, upload, checksums, release notes | |
-| 👤 | Test each published installer, announce | |
-| ⬜ | Collect feedback, monitor crashes | |
+| 👤 | Public GitHub repositories | Create the public `orbis-releases` (installers, website, issues), and flip this source repository to public when ready (MIT, `LICENSE`). Both are account actions; see RELEASING.md → One-time setup |
+| ✅ | Clean repository, no secrets | Full history scanned on 2026-12-04 for API keys, tokens, private keys and `.env` files: none. CI also runs a secret scan on every push. Stale working note `HANDOFF.md` removed |
+| ✅ | README | Opens with what ORBIS is, what it does, download, feedback; developer material follows |
+| ✅ | Installation and usage docs | `INSTALL.md`: install per system, checking a download, using ORBIS, updating, uninstalling, troubleshooting. Also the website's install page |
+| 👤 | Release tag | `v0.1.0` ready: version, notes (`CHANGELOG.md` → 0.1.0) and workflow are in place. Tag once `orbis-releases` and `RELEASES_TOKEN` exist, so the run can draft the release |
+| ✅ | Release builds for every platform | The Release workflow builds macOS (Apple Silicon and Intel), Windows and Linux (AppImage, .deb). Verified by a full run: all three succeed |
+| 🟡 👤 | Upload to the release page | The workflow drafts the release in `orbis-releases` with every file; needs `RELEASES_TOKEN`. Publishing the draft is a click |
+| ✅ | Download integrity | Each release gets `SHA256SUMS.txt`; update manifests carry SHA-512, which ORBIS checks before installing. Verified: the Linux manifest's SHA-512 matches the files, and `sha256sum --check` passes. How to check by hand: INSTALL.md |
+| ✅ | Test each installer | Each platform's job installs its own installer the way a user would (dmg copy, silent NSIS install, AppImage, `apt install` of the .deb), starts it, opens a page and checks the engine (`scripts/smoke-test.mjs`); no draft unless all pass. Verified in CI on all three, and by hand here for the AppImage and the .deb (install, run, uninstall) |
+| ✅ | Release notes | `CHANGELOG.md` → 0.1.0, copied to the release and shown in ORBIS's update bar |
+| 🟡 👤 | Website download links | The site reads the latest release; goes live with `orbis-releases` and Pages. The daily link check fails until then, as expected |
+| 👤 | Announce | Draft posts written (short, and a Show HN / Reddit / LinkedIn version). Posting is yours |
+| ✅ | Collect feedback | Help → Report a Problem / Suggest a Feature, and Settings → Help and feedback: a pre-filled GitHub issue in the user's browser. Issue forms in `.github/ISSUE_TEMPLATE` (copy them to `orbis-releases` too) |
+| ✅ | Monitor crashes and issues | No telemetry, as promised: processes that stop unexpectedly are noted on the user's computer (`problems.json`, no addresses) and included in a report only if they send one. The ORBIS window reloads itself if it crashes. Watch issues on `orbis-releases` |
 
 ## Phase 12 — After launch
 
 | | Item | Notes |
 | --- | --- | --- |
-| ⬜ | Bug-report and feature-request workflows (GitHub issue templates) | |
+| ✅ | Bug-report and feature-request workflows (GitHub issue templates) | `.github/ISSUE_TEMPLATE`; in-app Report a Problem |
 | ⬜ | Crash reports, performance and security monitoring | Opt-in only, to keep the no-collection promise |
 | ⬜ | Regular releases, OS compatibility, Electron updates, docs, changelog, breaking-change notes, rollback plan | |
 
 ---
 
-## Public launch readiness — 0/10
+## Public launch readiness — 4/10
 
 | | Condition |
 | --- | --- |
 | 🟡 | A stranger can download ORBIS (site built; goes live once orbis-releases exists) |
 | 🟡 | A stranger can install it (unsigned: macOS warns) |
-| 🟡 | A stranger can launch it (macOS Apple Silicon only) |
-| 🟡 | A stranger can browse |
+| ✅ | A stranger can launch it (installers tested on macOS, Windows and Linux in CI) |
+| ✅ | A stranger can browse (smoke test opens and records a page on every installed build) |
 | 🟡 | Data persists as documented |
-| ⬜ | Signature features work, none fake |
+| ✅ | Signature features work, none fake |
 | 🟡 | Security reviewed |
 | 🟡 | Updates work (in-place on macOS needs signing) |
-| ⬜ | Support exists |
+| ✅ | Support exists (issues, in-app reports, install guide) |
 | ⬜ | Release verified |
 
 ## MVP and 1.0 scope (decided)
