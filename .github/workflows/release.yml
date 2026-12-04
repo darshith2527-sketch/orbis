@@ -75,7 +75,7 @@ jobs:
       # Scoped to the macOS job so no other platform sees them.
       # Windows: unsigned until a Windows code-signing certificate is added.
       # The notes go into the update manifests too, so ORBIS can show them.
-      - run: npm run ${{ matrix.script }} -- --publish never -c.releaseInfo.releaseNotesFile=release-notes.md
+      - run: npm run ${{ matrix.script }} -- --publish never --config.releaseInfo.releaseNotesFile release-notes.md
         env:
           CSC_LINK: ${{ matrix.name == 'macOS' && secrets.CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.name == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}

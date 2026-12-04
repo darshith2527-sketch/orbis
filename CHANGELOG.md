@@ -6,6 +6,8 @@ the update. Versions follow [Semantic Versioning](https://semver.org); see RELEA
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 The first public release.
 
 ### Browsing
@@ -39,3 +41,17 @@ The first public release.
 - Stable and Beta channels, in Settings → Updates, which also shows the version you have.
 - On macOS, updating in place needs a Developer ID-signed build. Until releases are signed,
   ORBIS tells you about the update and opens its download page.
+
+### Help and feedback
+
+- Help → Report a Problem opens a GitHub issue in your browser with your version and system
+  filled in. Nothing is sent unless you submit it.
+- When a page or part of ORBIS stops unexpectedly, ORBIS notes when and why on your computer, with
+  no web addresses, so a report can include it. Listed in Settings → Help and feedback.
+
+### Known limitations
+
+- Releases are not yet signed with an Apple Developer ID or a Windows code-signing certificate, so
+  macOS and Windows warn the first time you open ORBIS. INSTALL.md explains the one-time step.
+- Video sites that need DRM (Netflix, Disney+ and similar) don't play.
+- Dark theme only. No private windows, extensions, password manager or sync yet.

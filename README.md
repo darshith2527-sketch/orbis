@@ -2,19 +2,61 @@
 
 **The web, connected.**
 
-A Chromium-powered desktop browser with its own navigation-history engine. Built for the
-*Browser History and Tab Cycle Engine* hackathon problem statement, which asks for Back/Forward,
-multiple tabs, independent per-tab histories, correct forward-history replacement, action logging,
-and consistency validation after every action.
+ORBIS is a desktop web browser for people who research across many tabs. It runs on the same
+Chromium engine as Chrome, so websites work as they should, and adds tools for keeping a lot of
+browsing in order and finding your way back through it.
+
+![ORBIS showing a web page, with its sidebar and engine panel](site/assets/browse.jpg)
+
+## What it does
+
+- **Tabs that keep their own history.** Every tab has its own Back and Forward, and ORBIS checks
+  after every action that each tab's history is still correct.
+- **Workspaces and tab groups.** Keep separate sets of tabs (Work, Personal, a project), and fold
+  related tabs into named, coloured groups, or group them by site in one click.
+- **Split View.** Two pages side by side, each with its own Back and Forward.
+- **Visual History Map and Tab Relationships.** See where you have been as a map of the links you
+  followed, and which tab opened which.
+- **Session Time Machine.** ORBIS keeps snapshots of your open tabs. Go back to how things were,
+  beside your current tabs or in their place.
+- **Command Center (⌘K / Ctrl+K).** One box for tabs, bookmarks, history, pages and actions.
+- **Focus Mode.** Hide the tabs and sidebar for a set time, and keep distracting sites closed.
+- **Research Assistant.** Ask Claude to summarise or answer questions about the pages you have
+  open, with sources, using your own Anthropic API key. Nothing is sent until you ask.
+- **Browsing Insights.** Where your time online went, by day and hour, worked out on your computer.
+- **Private by default.** No account, no telemetry, no analytics. See [PRIVACY.md](PRIVACY.md).
+
+## Download
+
+Get ORBIS for macOS, Windows or Linux from the
+[download page](https://darshith2527-sketch.github.io/orbis-releases/) or the
+[releases](https://github.com/darshith2527-sketch/orbis-releases/releases). It needs no developer
+tools.
+
+[INSTALL.md](INSTALL.md) covers installing (including the one-time "unidentified developer" step on
+macOS), [checking your download](INSTALL.md#checking-your-download), updating, uninstalling, and
+[using ORBIS](INSTALL.md#using-orbis).
+
+## Feedback and problems
+
+In ORBIS, **Help → Report a Problem…** or **Suggest a Feature…** opens a GitHub issue with your
+version and system filled in; you see everything before you submit it. You can also open an
+[issue](https://github.com/darshith2527-sketch/orbis-releases/issues) directly. Report security
+problems [privately](https://github.com/darshith2527-sketch/orbis-releases/security/advisories/new)
+(see [SECURITY.md](SECURITY.md)).
+
+Changes in each version are in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+# For developers
+
+ORBIS began as an entry to the *Browser History and Tab Cycle Engine* hackathon problem statement,
+which asks for Back/Forward, multiple tabs, independent per-tab histories, correct forward-history
+replacement, action logging, and consistency validation after every action.
 
 Chromium renders the web. **ORBIS owns the history.** That division is the point: the assignment is
 satisfied by our own data structures, not by delegating to Chromium's internal history.
-
-## Installing
-
-To use ORBIS rather than develop it, download an installer and follow [INSTALL.md](INSTALL.md). It needs no Node.js or developer tools.
-
-The website, with downloads for every platform, is at https://darshith2527-sketch.github.io/orbis-releases/ (source in `site/`; see [RELEASING.md → The website](RELEASING.md#the-website)).
 
 ## Requirements
 
@@ -208,13 +250,12 @@ Stated plainly rather than left for you to discover:
 - **Back and Forward re-load the target URL** rather than using Chromium's own back-forward cache.
   This keeps our engine unambiguously the source of truth and avoids index divergence between our
   history and Chromium's, at the cost of instant restore and scroll position.
-- **Partial persistence.** Open tabs (with their full Back/Forward paths), visit history,
-  bookmarks and site permissions survive a restart. Workspaces, snapshots and downloads are not
-  built yet.
+- **What is saved.** Open tabs (with their full Back/Forward paths), workspaces, tab groups,
+  history, bookmarks, site permissions and Time Machine snapshots survive a restart. There is no
+  downloads manager yet: downloads go to the system's Downloads folder.
 - **Page titles** come from Chromium's `page-title-updated`; until it fires, the host name is shown.
-- **Signature features:** Command Center and Tab Relationship Map are done; Visual History Map,
-  Session Time Machine and Browsing Insights are partly done; Workspaces, Tab Groups, Split View,
-  Focus Mode and the AI Research Assistant are not built. `ROADMAP.md` has the detail.
+- **Unsigned builds.** Releases are not yet signed with an Apple Developer ID or a Windows
+  code-signing certificate, so both systems warn on first launch, and macOS can't update in place.
 - **No protected video.** Netflix, Disney+ and other DRM sites will not play: stock Electron has no
   Widevine. See `ENGINE.md`.
 - **No Safe Browsing, extensions, password manager or sync.** See `ENGINE.md`.
