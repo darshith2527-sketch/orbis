@@ -22,8 +22,8 @@ Only the latest release gets security fixes.
 
 ## Urgent security updates
 
-ORBIS does not update itself and makes no network requests of its own, so a fix only reaches users
-as a new release. The process:
+A fix reaches users as a new release, which ORBIS offers through its update check (see
+"Automatic updates" below). The process:
 
 1. **Find out.** Dependabot (`.github/dependabot.yml`) opens a pull request as soon as an advisory
    affects a dependency. CI (`.github/workflows/ci.yml`, job *Dependency audit and secret scan*)
@@ -32,13 +32,36 @@ as a new release. The process:
    stays on one of them.
 2. **Fix** on a branch. Typecheck, the full test suite and the build must pass, and the fix is
    checked in the running app.
-3. **Release.** Raise the version in `package.json`, run `npm run dist:mac`, and publish the build
-   as a GitHub release whose notes say it is a security fix and what it fixes.
-4. **Tell users.** Pin the release. Once the advisory is safe to make public, publish it through
-   GitHub security advisories.
+3. **Release.** Follow `RELEASING.md`: raise the PATCH version, add a CHANGELOG entry that says it
+   is a security fix, tag, and publish the draft release the workflow creates.
+4. **Tell users.** Copies with update checks on see the release within six hours and are offered
+   it. Pin the release. Once the advisory is safe to make public, publish it through GitHub
+   security advisories.
 
-**Gap:** without an update check, users learn about a fix only from GitHub. An opt-in update check
-needs a release server and a privacy-policy change, so it is planned rather than built.
+**Gap:** people who answered No to update checks learn about a fix only from GitHub.
+
+## Automatic updates
+
+Built on electron-updater (`src/main/updates.ts`).
+
+- **Consent.** No request until the user says yes on first launch; Check now works by hand.
+- **Source.** Releases come only from the public repository `darshith2527-sketch/orbis-releases`
+  over HTTPS. The address is fixed in the app at build time (`app-update.yml`). Publishing there
+  needs a token held only as the `RELEASES_TOKEN` GitHub secret, and every release is a draft
+  until the maintainer publishes it.
+- **Integrity.** Each download is checked against the SHA-512 in the release manifest and
+  discarded if it differs. Verified: a manifest with a wrong checksum was refused.
+- **Authenticity.** On macOS, Apple's updater installs only an app signed by the same Developer ID
+  as the running one; verified that it refuses a differently signed build. On Windows, a signed
+  build also checks the publisher. Until releases are signed, authenticity rests on HTTPS and
+  control of the releases repository.
+- **No in-place update without a signature on macOS.** Unsigned Mac builds are told about the
+  update and sent to the release page.
+- **Failures** change nothing: the running copy stays, and the user sees what happened.
+- **No downgrades.** `allowDowngrade` is off on every channel.
+- **Test hook.** `ORBIS_UPDATE_FEED` points the updater at a local folder, for testing. Only
+  `http://127.0.0.1`, `localhost` or `[::1]` addresses are accepted, so it cannot be used to
+  redirect updates to another machine.
 
 ## Electron configuration
 

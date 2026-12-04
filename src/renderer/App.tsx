@@ -20,6 +20,8 @@ import { workspaceTabs } from './lib/derive';
 import { replayFor } from '../shared/shortcuts';
 import { useBookmarks } from './lib/useBookmarks';
 import { CommandCenter } from './components/CommandCenter';
+import { UpdateBar } from './components/UpdateBar';
+import { useUpdates } from './lib/useUpdates';
 import { PermissionBar } from './components/PermissionBar';
 import type { Command } from './lib/commands';
 import { VisualHistoryPage } from './pages/VisualHistoryPage';
@@ -77,6 +79,7 @@ export function App() {
   // The Research Assistant and the engine inspector share the right edge: one at a time.
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [prompts, setPrompts] = useState<PermissionPrompt[]>([]);
+  const [updateStatus, setUpdateStatus] = useUpdates();
   const errorTimer = useRef<number | null>(null);
   const { bookmarks, apply: applyBookmarks } = useBookmarks(state);
   // Cmd/Ctrl+D needs the latest toggle, which is built after the early return below.
@@ -566,6 +569,8 @@ export function App() {
             <PanelRight size={15} />
           </IconButton>
         </div>
+
+        {updateStatus && <UpdateBar status={updateStatus} onChange={setUpdateStatus} />}
 
         {/* Only the tab on screen asks; another tab's question waits until it is shown. */}
         {(() => {

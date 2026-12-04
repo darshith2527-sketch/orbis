@@ -62,6 +62,7 @@ import type { LogRecord } from '../shared/types';
 import { resolveOmniboxInput } from '../shared/omnibox';
 import { isBlockedUrl, isSiteList } from '../shared/focus';
 import { FOCUSING_SHORTCUTS } from '../shared/shortcuts';
+import { UpdateService } from './updates';
 
 /**
  * ORBIS main process.
@@ -94,6 +95,7 @@ let session: SessionStore | null = null;
 let history: HistoryStore | null = null;
 let snapshots: SnapshotStore | null = null;
 let assistant: AssistantService | null = null;
+let updates: UpdateService | null = null;
 /** Every few minutes, the Time Machine keeps what is open, if it changed. */
 const SNAPSHOT_EVERY_MS = 10 * 60_000;
 let bookmarks: BookmarkStore | null = null;
@@ -694,6 +696,16 @@ function registerIpc(): void {
   });
   // Which tab to show beside the active one: a native menu, so it can open
   // over the page.
+  handle(CHANNELS.updateStatus, () => updates?.status());
+  handle(CHANNELS.updateSetPrefs, (_e, change: unknown) => updates?.setPrefs(change));
+  handle(CHANNELS.updateAction, async (_e, action: unknown) => {
+    if (!updates) return undefined;
+    if (action === 'check') return updates.check();
+    if (action === 'download') return updates.download();
+    if (action === 'install') updates.install();
+    if (action === 'open-page') updates.openPage();
+    return updates.status();
+  });
   handle(CHANNELS.showSplitMenu, async (): Promise<string | null> => {
     if (!window) return null;
     const state = engine!.getState();
@@ -762,8 +774,19 @@ app.whenReady().then(() => {
   // Checks too: without this, a permission check from the interface's session
   // would be answered with Electron's default, which is to grant.
   electronSession.defaultSession.setPermissionCheckHandler(() => false);
+  updates = new UpdateService(join(app.getPath('userData'), 'updates.json'), {
+    emit: (status) => chrome?.webContents.send(CHANNELS.updateEvent, status),
+    beforeInstall: () => {
+      // The new version starts with exactly what is open now, and the Time
+      // Machine keeps a copy in case the user wants to go back to it.
+      if (engine) snapshots?.take(engine.getState(), 'before-update');
+      session?.flush();
+      history?.flush();
+    },
+  });
   registerIpc();
   createWindow();
+  void updates.start();
 
   app.on('activate', () => {
     if (!window) createWindow();

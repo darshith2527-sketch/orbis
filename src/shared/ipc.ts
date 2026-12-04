@@ -67,12 +67,16 @@ export const CHANNELS = {
   restoreSnapshot: 'orbis:restore-snapshot',
   deleteSnapshot: 'orbis:delete-snapshot',
   showSplitMenu: 'orbis:show-split-menu',
+  updateStatus: 'orbis:update-status',
+  updateSetPrefs: 'orbis:update-set-prefs',
+  updateAction: 'orbis:update-action',
   // main -> renderer, broadcast
   stateChanged: 'orbis:state-changed',
   shortcut: 'orbis:shortcut',
   permissionPrompts: 'orbis:permission-prompts',
   focusBlocked: 'orbis:focus-blocked',
   assistantEvent: 'orbis:assistant-event',
+  updateEvent: 'orbis:update-event',
 } as const;
 
 /**
@@ -81,13 +85,7 @@ export const CHANNELS = {
  * decides which page is on screen.
  */
 export type TabMenuChoice =
-  | 'reload'
-  | 'duplicate'
-  | 'copy-link'
-  | 'close'
-  | 'close-others'
-  | 'split'
-  | null;
+  'reload' | 'duplicate' | 'copy-link' | 'close' | 'close-others' | 'split' | null;
 
 /** What the user picked in a group's menu that the interface carries out. */
 export type GroupMenuChoice = 'rename' | 'new-tab' | null;
@@ -132,8 +130,7 @@ export interface StatePayload {
 
 /** A command result the renderer can render without throwing. */
 export type CommandReply =
-  | { ok: true; payload: StatePayload }
-  | { ok: false; reason: string; payload: StatePayload };
+  { ok: true; payload: StatePayload } | { ok: false; reason: string; payload: StatePayload };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -223,7 +220,7 @@ export function isSplitLayout(v: unknown): v is SplitLayout {
 }
 
 /** Why a snapshot was taken. */
-export type SnapshotKind = 'auto' | 'manual' | 'on-quit' | 'before-restore';
+export type SnapshotKind = 'auto' | 'manual' | 'on-quit' | 'before-restore' | 'before-update';
 
 /** A snapshot as the Time Machine page lists it. */
 export interface SnapshotSummary {

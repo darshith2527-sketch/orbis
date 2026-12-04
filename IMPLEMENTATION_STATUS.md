@@ -725,3 +725,51 @@ Verified on the built DMGs:
 
 Not done (needs the certificate): a real Developer ID signature, notarization, stapling, and a
 first launch with no Gatekeeper warning on another Mac.
+
+## Phase 9: Automatic updates — 2026-12-04
+
+Built on electron-updater 6 (`src/main/updates.ts`, rules in `src/shared/updates.ts`):
+
+- **Versioning and channels:** SemVer, `v` tags, betas as `X.Y.Z-beta.N` published as GitHub
+  pre-releases. Stable or Beta in Settings → Updates. Downgrades are off. See `RELEASING.md`.
+- **Distribution:** releases go to the public repository `darshith2527-sketch/orbis-releases`
+  (configured as `build.publish`, so `app-update.yml` in the app points there). The Release
+  workflow checks the tag matches `package.json`, takes the notes from `CHANGELOG.md`
+  (`scripts/release-notes.mjs`), builds every platform with a mac `.zip` for the updater, and
+  creates a draft release there with `RELEASES_TOKEN`. Without that secret it publishes nothing
+  and says so.
+- **Consent:** a bar on first launch asks once. No request is made until the answer is yes.
+  Automatic checks run at most every 6 hours; Check now works by hand.
+- **Flow:** available → Download → progress → Restart to update. Before installing, open tabs
+  and history are flushed and a "Before update" Time Machine snapshot is taken.
+- **Where ORBIS can't replace itself** (Mac without a Developer ID signature, Linux `.deb`), the
+  button is "Get it from GitHub" and Settings says why.
+- **Docs:** `PRIVACY.md` (Updates section, `updates.json`, the update caches), `TERMS.md`,
+  `SECURITY.md` (Automatic updates), `INSTALL.md` (Updating), `RELEASING.md`, `CHANGELOG.md`.
+
+Tests: `tests/unit/updates.test.ts` covers prefs validation, the consent and interval rule,
+release notes as plain text (HTML and Markdown), the CHANGELOG extractor, error wording, and the
+test-feed address check.
+
+Verified in the packaged app. Built 0.1.0 (ad-hoc, arm64) and a 0.1.1 update, served 0.1.1 from
+`http://127.0.0.1:8710` with `ORBIS_UPDATE_FEED`, and used a fresh profile:
+
+- The consent bar appeared. Answering **No** saved `updates.json` (mode 0600), hid the bar, and
+  the feed server received no request.
+- Turning checks on in Settings checked at once. The bar said "ORBIS 0.1.1 is available. You have
+  0.1.0." What's new showed the notes as plain text. Settings showed version, last check, channel
+  and notes. Because the build is ad-hoc signed, the action was "Get it from GitHub", with the
+  explanation.
+- After a restart within 6 hours, no automatic check ran.
+- With `ORBIS_UPDATE_ALLOW_UNSIGNED=1`, Download fetched the zip, passed the SHA-512 check, and
+  Apple's updater refused it ("code failed to satisfy specified code requirement(s)"). ORBIS
+  showed "The update was not signed the same way…", with Try again and Release page, and kept
+  running 0.1.0.
+- With a wrong `sha512` in the served manifest, the download was refused ("did not match the
+  published checksum") and the pending download was removed.
+- With the feed server stopped: "Could not reach GitHub…".
+- Switching to Beta was saved.
+
+Not verified: a completed in-place install. That needs a Developer ID-signed Mac build, or a
+Windows or Linux machine. The release workflow hasn't run against the real `orbis-releases`
+repository yet; it doesn't exist yet.

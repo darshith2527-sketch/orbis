@@ -4,7 +4,7 @@ Draft for the owner's approval. Last updated 4 December 2026.
 
 ## In short
 
-ORBIS keeps what you do on your own computer. It has no account, no telemetry, no analytics and no crash reporting. ORBIS sends nothing about you to its developers. The only thing it sends anywhere on its own is a question you choose to ask the Research Assistant, and that goes to Anthropic.
+ORBIS keeps what you do on your own computer. It has no account, no telemetry, no analytics and no crash reporting. ORBIS sends nothing about you to its developers. On its own, it sends only two things: a question you choose to ask the Research Assistant, which goes to Anthropic, and, if you allow it, a check for new versions of ORBIS, which goes to GitHub.
 
 ## What ORBIS collects
 
@@ -17,9 +17,10 @@ Only what any browser has to send:
 - **The websites you visit.** Opening a page sends a request to that site, as in any browser. What that site does with your visit is governed by its own privacy policy, not this one.
 - **Your searches.** Typing something that is not a web address searches Google. The search goes to Google under Google's privacy policy.
 - **Research Assistant questions, only when you ask one.** See AI features below.
+- **Update checks, only if you allow them.** See Updates below.
 - **Spell-check dictionaries.** On Windows and Linux, the Chromium engine inside ORBIS may download spell-check dictionaries. On macOS it uses the system spell-checker.
 
-Apart from the Research Assistant, ORBIS makes no network requests of its own. It does not check for updates.
+Apart from these, ORBIS makes no network requests of its own.
 
 ## What ORBIS stores on your computer
 
@@ -33,6 +34,7 @@ ORBIS saves these in its data folder so they survive a restart:
 | Your Allow and Block choices for camera, microphone, location and notifications | `permissions.json` |
 | Session Time Machine snapshots of your open tabs | `snapshots.json` |
 | Your Anthropic API key, if you entered one, encrypted with your system keychain | `assistant-key.bin` |
+| Your update choices (automatic checks yes or no, Stable or Beta) and when ORBIS last checked | `updates.json` |
 | Cookies, site storage and cache, kept by the Chromium engine for the websites you visit | `Partitions/web` |
 
 On a Mac, the data folder is `~/Library/Application Support/ORBIS`.
@@ -45,6 +47,8 @@ On a Mac, the data folder is `~/Library/Application Support/ORBIS`.
 - Like every browser's history, the files are not encrypted against software that runs as you. Keep your computer's login and disk encryption (FileVault on a Mac) turned on.
 
 The engine's action log, shown in the engine inspector, is kept in memory only and is gone when you quit.
+
+A downloaded update waits in a cache folder outside the data folder until it is installed: on a Mac, `~/Library/Caches/orbis-updater` and `~/Library/Caches/app.orbis.browser.ShipIt`. It contains only the ORBIS installer, nothing of yours.
 
 ## Deleting your data
 
@@ -70,6 +74,15 @@ The Research Assistant answers questions about the pages you have open, using Cl
 - **Who receives it.** Anthropic processes your request under its own commercial terms and privacy policy, using your API key. ORBIS's developers never see it.
 - **Your key.** It is encrypted with your system keychain and stored in `assistant-key.bin`. It is never shown again in full, never given to websites, and never written to logs. If your system offers no keychain encryption, the key is kept in memory only and forgotten when you quit. Remove it at any time in Settings.
 - **Conversations** are kept in memory only and are gone when you quit.
+
+## Updates
+
+On first launch, ORBIS asks once whether it may check for new versions automatically. Until you answer yes, it makes no update request.
+
+- **What a check sends.** A request to GitHub for the latest release's manifest, a small file listing the version and its download files. The request carries no identifier and nothing about you or your browsing. GitHub receives your IP address and the usual request details, as any website does, and handles them under GitHub's privacy statement.
+- **How often.** With automatic checks on, at most every six hours while ORBIS is open. **Check now** in Settings → Updates checks once, whether or not automatic checks are on.
+- **Downloads.** An update is downloaded from GitHub only when you click Download, and installed only when you restart.
+- **Changing your mind.** Turn automatic checks off in Settings → Updates at any time.
 
 ## Children
 

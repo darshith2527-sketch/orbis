@@ -23,6 +23,7 @@ const KIND_LABEL: Record<SnapshotKind, string> = {
   manual: 'Saved',
   'on-quit': 'On close',
   'before-restore': 'Before restore',
+  'before-update': 'Before update',
 };
 
 export function TimeMachinePage({ onRestored }: { onRestored: () => void }) {

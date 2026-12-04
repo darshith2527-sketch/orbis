@@ -64,6 +64,13 @@
             "arm64",
             "x64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ],
       "category": "public.app-category.productivity",
@@ -114,10 +121,19 @@
     },
     "dmg": {
       "title": "ORBIS ${version}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "darshith2527-sketch",
+        "repo": "orbis-releases",
+        "releaseType": "draft"
+      }
+    ]
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0"
+    "@anthropic-ai/sdk": "^1.17.0",
+    "electron-updater": "^6.8.11"
   },
   "homepage": "https://github.com/darshith2527-sketch/orbis",
   "repository": {

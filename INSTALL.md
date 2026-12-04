@@ -4,7 +4,7 @@ ORBIS is a normal desktop app. You don't need Node.js or any developer tools to 
 
 ## Download
 
-Pick the installer for your computer from the project's GitHub Releases page:
+Pick the installer for your computer from the [ORBIS releases page](https://github.com/darshith2527-sketch/orbis-releases/releases):
 
 | Computer | File |
 | --- | --- |
@@ -54,7 +54,21 @@ ORBIS stores your open tabs, history, bookmarks, site permissions, Time Machine 
 
 The files can be read only by your user account. `PRIVACY.md` lists each file.
 
-## Upgrading
+## Updating
+
+On first launch ORBIS asks whether it may check for new versions. If you say yes, it tells you
+when one is out, under the toolbar, with what changed. **Settings → Updates** shows the version
+you have, lets you check now, turn automatic checks on or off, and choose **Stable** or **Beta**.
+
+- **Windows and Linux (AppImage):** click **Download update**, then **Restart to update**. The
+  download is checked against the release's checksum before it is installed.
+- **macOS:** until releases are signed with an Apple Developer ID, macOS doesn't let ORBIS
+  replace itself. **Get it from GitHub** opens the download page; install it as below.
+- **Linux (.deb):** **Get it from GitHub**, then `sudo apt install ./ORBIS-*.deb`.
+
+If an update fails, your copy stays as it was and ORBIS says what went wrong.
+
+## Upgrading by hand
 
 Install the new version over the old one: drag it into Applications and replace, or run the new installer. Your tabs (with their Back and Forward history), history, bookmarks and settings carry over, including from releases before Workspaces existed. You don't need to uninstall first.
 
@@ -74,7 +88,7 @@ Removing the app keeps your data, so a reinstall picks up where you left off. To
 - **"ORBIS is damaged and can't be opened" (macOS).** The download was marked as coming from the internet and the check failed. Use **Open Anyway** as above. If the message stays, download the file again.
 - **ORBIS opens and immediately closes.** Another copy of ORBIS is already running, possibly hidden. ORBIS runs one copy at a time and brings the existing window forward. Check the Dock or Activity Monitor.
 - **Websites stop loading after an update (macOS).** A keychain question may be waiting behind other windows. Answer it with **Always Allow**.
-- **Something else.** Open an issue on GitHub with your system, your ORBIS version (in the app's About menu) and what happened.
+- **Something else.** Open an issue on GitHub with your system, your ORBIS version (Settings → Updates) and what happened.
 
 ## For maintainers: signing and notarizing the macOS build
 

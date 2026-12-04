@@ -7,6 +7,8 @@ import { FOCUS_DURATIONS, useFocusSettings } from '../lib/focusMode';
 import { parseSiteList, SUGGESTED_FOCUS_BLOCKS } from '../../shared/focus';
 import { ASSISTANT_MODEL, looksLikeApiKey, type AssistantStatus } from '../../shared/assistant';
 import { LegalDoc } from '../components/LegalDoc';
+import { useUpdates } from '../lib/useUpdates';
+import type { UpdateChannel, UpdateStatus } from '../../shared/updates';
 import privacyPolicy from '../../../PRIVACY.md?raw';
 import termsOfUse from '../../../TERMS.md?raw';
 
@@ -49,6 +51,7 @@ export function SettingsPage({
           </div>
         </Panel>
 
+        <UpdatesPanel />
         <FocusPanel />
         <AssistantPanel />
         <ShortcutsPanel />
@@ -102,6 +105,130 @@ export function SettingsPage({
   );
 }
 
+const PHASE_TEXT: Record<UpdateStatus['phase'], string> = {
+  disabled: 'Development build: updates come from the source code, not from releases.',
+  idle: 'Not checked since ORBIS started.',
+  checking: 'Checking…',
+  none: 'ORBIS is up to date.',
+  available: 'A new version is available.',
+  downloading: 'Downloading…',
+  ready: 'Downloaded and verified. It installs when you restart ORBIS.',
+  error: '',
+};
+
+/** The running version, the update channel, automatic checks, and a manual check. */
+function UpdatesPanel() {
+  const [status, setStatus] = useUpdates();
+  if (!status) return null;
+  const { phase, prefs, available } = status;
+  const disabled = phase === 'disabled';
+  const act = (a: 'check' | 'download' | 'install' | 'open-page') =>
+    void window.orbis.updateAction(a).then(setStatus);
+  const setChannel = (channel: UpdateChannel) =>
+    void window.orbis.updateSetPrefs({ channel }).then(setStatus);
+  const lastCheck = prefs.lastCheck ? new Date(prefs.lastCheck).toLocaleString() : 'Never';
+
+  return (
+    <Panel title="Updates" hint={`ORBIS ${status.version}`}>
+      <dl className="divide-y divide-line-soft">
+        <Info label="Version" value={status.version} />
+        <Info label="Last checked" value={lastCheck} />
+      </dl>
+      {!disabled && (
+        <div className="divide-y divide-line-soft border-t border-line-soft">
+          <Row
+            label="Check for updates automatically"
+            description="Asks GitHub for the latest release a few times a day. The request carries nothing about you or your browsing; GitHub sees your IP address, as any website does."
+            checked={prefs.autoCheck === true}
+            onChange={() =>
+              void window.orbis
+                .updateSetPrefs({ autoCheck: prefs.autoCheck !== true })
+                .then(setStatus)
+            }
+          />
+          <div className="flex items-center gap-4 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-small text-text">Release channel</p>
+              <p className="mt-0.5 text-tiny text-text-faint">
+                Beta gets new versions earlier, before they are fully tested. Switching back to
+                Stable keeps the beta until a newer stable version comes out; ORBIS never installs
+                an older version.
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-1" role="group" aria-label="Release channel">
+              {(['stable', 'beta'] as const).map((c) => (
+                <Button
+                  key={c}
+                  size="sm"
+                  variant={prefs.channel === c ? 'subtle' : 'ghost'}
+                  onClick={() => setChannel(c)}
+                >
+                  {c === 'stable' ? 'Stable' : 'Beta'}
+                  {prefs.channel === c ? ' ✓' : ''}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-line-soft px-4 py-3">
+        <p
+          className={`min-w-0 flex-1 text-small ${phase === 'error' ? 'text-danger' : 'text-text-dim'}`}
+        >
+          {phase === 'error'
+            ? status.error
+            : phase === 'available' && available
+              ? `ORBIS ${available.version} is available.`
+              : phase === 'downloading'
+                ? `Downloading ORBIS ${available?.version ?? ''}… ${status.percent ?? 0}%`
+                : PHASE_TEXT[phase]}
+        </p>
+        {phase === 'available' &&
+          (status.canInstallInPlace ? (
+            <Button size="sm" variant="accent" onClick={() => act('download')}>
+              Download update
+            </Button>
+          ) : (
+            <Button size="sm" variant="accent" onClick={() => act('open-page')}>
+              Get it from GitHub
+            </Button>
+          ))}
+        {phase === 'ready' && (
+          <Button size="sm" variant="accent" onClick={() => act('install')}>
+            Restart to update
+          </Button>
+        )}
+        {!disabled && phase !== 'ready' && phase !== 'downloading' && (
+          <Button size="sm" disabled={phase === 'checking'} onClick={() => act('check')}>
+            Check now
+          </Button>
+        )}
+      </div>
+      {available && phase !== 'none' && (
+        <div className="border-t border-line-soft px-4 py-3">
+          <p className="text-tiny font-medium text-text-faint">
+            What&apos;s new in {available.version}
+            {available.date ? `, released ${new Date(available.date).toLocaleDateString()}` : ''}
+          </p>
+          <pre className="selectable mt-2 max-h-60 overflow-auto whitespace-pre-wrap font-sans text-small text-text-dim">
+            {available.notes || 'This release has no notes.'}
+          </pre>
+        </div>
+      )}
+      {!disabled && !status.canInstallInPlace && (
+        <p className="border-t border-line-soft px-4 py-3 text-tiny text-text-faint">
+          This copy of ORBIS can't replace itself
+          {navigator.userAgent.includes('Mac')
+            ? ': macOS only lets an app update itself when it is signed with an Apple Developer ID, and this build is not.'
+            : ': it was installed by your package manager.'}{' '}
+          When a new version is out, ORBIS tells you and opens its download page. Your data stays
+          when you install it.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
 type Doc = 'privacy' | 'terms' | null;
 
 /** What ORBIS collects (nothing), and the policies themselves, readable in full. */
@@ -116,7 +243,7 @@ function PrivacyPanel() {
         <Info label="Data sent to the developers of ORBIS" value="None" tone="ok" />
         <Info
           label="Network requests of ORBIS's own"
-          value="Only Research Assistant questions you ask, to Anthropic"
+          value="Research Assistant questions you ask (to Anthropic); update checks (to GitHub): automatic ones only if you agreed, or when you click Check now"
         />
         <Info label="Where your data lives" value="On this computer only" />
       </dl>

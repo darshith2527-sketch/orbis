@@ -1,9 +1,10 @@
 name: Release
 
-# Builds installers for every platform when a version tag is pushed, for
-# example `git tag v0.2.0 && git push origin v0.2.0`, and attaches them to a
-# DRAFT GitHub release. Nothing is public until the draft is published by hand.
-# Can also be run by hand from the Actions tab (builds only, no release).
+# Builds installers and update manifests for every platform when a version tag
+# is pushed (see RELEASING.md), and attaches them to a DRAFT release in the
+# public orbis-releases repository. Nothing reaches users until the draft is
+# published by hand. Can also be run by hand from the Actions tab (builds
+# only, no release).
 
 on:
   push:
@@ -25,17 +26,26 @@ jobs:
             script: dist:mac
             files: |
               dist/*.dmg
+              dist/*.zip
+              dist/*.blockmap
+              dist/latest*.yml
+              dist/beta*.yml
           - name: Windows
             os: windows-latest
             script: dist:win
             files: |
               dist/*.exe
+              dist/*.blockmap
+              dist/latest*.yml
+              dist/beta*.yml
           - name: Linux
             os: ubuntu-latest
             script: dist:linux
             files: |
               dist/*.AppImage
               dist/*.deb
+              dist/latest*.yml
+              dist/beta*.yml
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -45,13 +55,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # A tag must match package.json, and the changelog must have notes for it.
+      - name: Check version and release notes
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            node scripts/release-notes.mjs "$VERSION" > release-notes.md
+          else
+            node scripts/release-notes.mjs "$VERSION" > release-notes.md || echo "Unreleased build" > release-notes.md
+          fi
       - run: npm run typecheck
       - run: npm test
       # macOS: signed with your Developer ID and notarized when these repository
       # secrets exist (see INSTALL.md → For maintainers); ad-hoc signed otherwise.
       # Scoped to the macOS job so no other platform sees them.
       # Windows: unsigned until a Windows code-signing certificate is added.
-      - run: npm run ${{ matrix.script }} -- --publish never
+      # The notes go into the update manifests too, so ORBIS can show them.
+      - run: npm run ${{ matrix.script }} -- --publish never -c.releaseInfo.releaseNotesFile=release-notes.md
         env:
           CSC_LINK: ${{ matrix.name == 'macOS' && secrets.CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ matrix.name == 'macOS' && secrets.CSC_KEY_PASSWORD || '' }}
@@ -66,21 +90,39 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Draft release
+    name: Draft release in orbis-releases
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
+      - uses: actions/checkout@v4
+      - name: Release notes
+        run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > release-notes.md
       - uses: actions/download-artifact@v4
         with:
           path: installers
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      # GITHUB_TOKEN can only write to this repository; publishing to the
+      # releases repository needs RELEASES_TOKEN (see RELEASING.md).
+      - name: Check for the publishing token
+        id: token
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$RELEASES_TOKEN" ]; then
+            echo "::warning::RELEASES_TOKEN is not set, so nothing was published. The installers are attached to this workflow run."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.ok == 'true'
+        uses: softprops/action-gh-release@v2
         with:
+          repository: darshith2527-sketch/orbis-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: ORBIS ${{ github.ref_name }}
           draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: release-notes.md
           files: installers/*
-          body: |
-            Installers for macOS (Apple Silicon and Intel), Windows and Linux.
-            The macOS builds are signed and notarized if the signing secrets are set; Windows builds are not signed yet. See INSTALL.md.

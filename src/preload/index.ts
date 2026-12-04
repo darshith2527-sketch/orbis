@@ -16,6 +16,7 @@ import {
   type SnapshotSummary,
 } from '../shared/ipc';
 import type { AssistantEvent, AssistantRequest, AssistantStatus } from '../shared/assistant';
+import type { UpdateAction, UpdatePrefs, UpdateStatus } from '../shared/updates';
 
 /**
  * The preload bridge.
@@ -143,6 +144,18 @@ const api = {
     ipcRenderer.invoke(CHANNELS.setSplitView, layout),
   /** Ask which tab to show beside the active one. Resolves with its id, or null. */
   showSplitMenu: (): Promise<string | null> => ipcRenderer.invoke(CHANNELS.showSplitMenu),
+  /** Updates: the running version, the user's choices and where a check or download stands. */
+  updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke(CHANNELS.updateStatus),
+  updateSetPrefs: (
+    change: Partial<Pick<UpdatePrefs, 'autoCheck' | 'channel'>>,
+  ): Promise<UpdateStatus> => ipcRenderer.invoke(CHANNELS.updateSetPrefs, change),
+  updateAction: (action: UpdateAction): Promise<UpdateStatus> =>
+    ipcRenderer.invoke(CHANNELS.updateAction, action),
+  onUpdateStatus: (handler: (s: UpdateStatus) => void): (() => void) => {
+    const listener = (_e: unknown, s: UpdateStatus) => handler(s);
+    ipcRenderer.on(CHANNELS.updateEvent, listener);
+    return () => ipcRenderer.removeListener(CHANNELS.updateEvent, listener);
+  },
   setViewSuppressed: (value: boolean): Promise<CommandReply> =>
     ipcRenderer.invoke(CHANNELS.setViewSuppressed, value),
 

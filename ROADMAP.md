@@ -7,7 +7,7 @@ updated with each commit that changes a status.
 ✅ done and verified · 🟡 partly done (the note says what is missing) · ⬜ not started ·
 👤 needs you: a decision, an account, money, or a device only you have
 
-Last updated: 2026-12-04 (Phase 3: one design system across every screen)
+Last updated: 2026-12-04 (Phase 9: automatic updates)
 
 ---
 
@@ -101,7 +101,7 @@ delete, saved across restarts. Verified in the running app.
 | 🟡 | Backup and recovery | Damaged files are kept; no user-facing backup |
 | ✅ | Clear browsing data | Settings → Clear browsing data: history, cookies and site data, cache, permissions, bookmarks. Verified: cookie and site storage gone, ORBIS settings kept |
 | ⬜ | Private browsing | No private window yet |
-| ⬜ | No data loss during updates | Needs the update system (Phase 9) |
+| 🟡 | No data loss during updates | Data lives outside the app, and open tabs plus a Time Machine snapshot are saved before installing. Upgrading by reinstalling verified (Phase 8); an in-place update could not be run on an unsigned Mac |
 
 ## Phase 6 — Quality assurance and testing
 
@@ -137,7 +137,7 @@ delete, saved across restarts. Verified in the running app.
 | ✅ | Consent for data collection | Nothing is collected. The policy commits to asking first if that ever changes |
 | 🟡 👤 | Privacy policy, terms of use | `PRIVACY.md`, `TERMS.md`, readable in Settings → Privacy. Drafts awaiting your approval |
 | ✅ | How users delete their data | Settings → Clear browsing data, plus full removal steps in `PRIVACY.md` |
-| 🟡 | Process for urgent security updates | Written in `SECURITY.md` (private reporting, response targets, release steps). No update check: users learn of fixes from GitHub |
+| ✅ | Process for urgent security updates | `SECURITY.md` and `RELEASING.md`. Copies with update checks on are offered the fix within six hours |
 | ✅ | Website permission prompts | Camera, microphone, location, notifications asked per site and remembered; reset in Settings; USB, serial, clipboard reading, screen capture refused; the ORBIS interface refuses all. macOS usage descriptions added. Verified with a notification request |
 
 ## Phase 8 — Installable application
@@ -174,7 +174,15 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| ⬜ | Versioning, release channels, update checks, download, verify, install, failure handling, release notes, version shown in Settings | Plan while unsigned: check GitHub Releases and show an "update available" notice that opens the download page (macOS allows automatic in-place updates only for signed apps); `electron-updater` for Windows and Linux |
+| ✅ | Versioning | SemVer, `v` tags, betas as `X.Y.Z-beta.N`; `RELEASING.md` |
+| ✅ | Release channels | Stable and Beta, chosen in Settings → Updates; never downgrades |
+| ✅ 👤 | Distribution | Release workflow drafts releases in the public `orbis-releases` repository. You create that repository and the `RELEASES_TOKEN` secret |
+| ✅ | Check, notify, release notes | Asked once on first launch; checks at most every 6 hours; bar under the toolbar with What's new; notes from `CHANGELOG.md` |
+| ✅ | Download and verify | SHA-512 against the manifest. Verified: a tampered checksum is refused |
+| 🟡 👤 | Install in place | Windows (NSIS) and Linux AppImage by electron-updater; not yet run on those systems. macOS needs a Developer ID build: until then ORBIS opens the release page. Verified that macOS refuses a differently signed update |
+| ✅ | Failed updates | Network, checksum and signature failures each shown in words with Try again; the running copy is untouched. Verified for all three |
+| ✅ | Version shown | Settings → Updates |
+| 🟡 | Updating from earlier releases | 0.1.0 → 0.1.1 tested with a local feed up to the install step. Saved data from older builds migrates (Phase 8 upgrade test) |
 
 ## Phase 10 — Website and download page
 
@@ -215,7 +223,7 @@ delete, saved across restarts. Verified in the running app.
 | 🟡 | Data persists as documented |
 | ⬜ | Signature features work, none fake |
 | 🟡 | Security reviewed |
-| ⬜ | Updates work |
+| 🟡 | Updates work (in-place on macOS needs signing) |
 | ⬜ | Support exists |
 | ⬜ | Release verified |
 
@@ -228,6 +236,6 @@ See `PRODUCT.md`: the MVP, what is essential for 1.0, and what waits for 1.1.
 1. Tab Groups
 2. Session Time Machine snapshots; Insights date ranges
 3. Linux and Windows installers (CI already builds the app on all three)
-4. Update notice (unsigned macOS) and auto-update on Windows and Linux
+4. ~~Update notice (unsigned macOS) and auto-update on Windows and Linux~~ Done (Phase 9)
 5. Split View, Focus Mode, AI Research Assistant
 6. Website and release

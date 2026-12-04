@@ -28,7 +28,7 @@ ORBIS keeps your data on your computer and sends none of it to its developers. T
 
 ## Security updates
 
-ORBIS does not update itself. Security fixes are published as new releases (see `SECURITY.md`). Installing them is up to you, and running an old version is at your own risk.
+Security fixes are published as new releases (see `SECURITY.md`). If you allow update checks, ORBIS tells you when one is out; installing it is up to you, and running an old version is at your own risk.
 
 ## Changes
 
