@@ -103,8 +103,10 @@ describe('release notes', () => {
     expect(sectionFor(log, '0.1')).toBeNull();
     expect(sectionFor(log, '9.9.9')).toBeNull();
   });
-  it('exist for the next release in the real CHANGELOG', () => {
-    expect(sectionFor(readFileSync('CHANGELOG.md', 'utf8'), 'Unreleased')).toBeTruthy();
+  it('exist in the real CHANGELOG for the version in package.json', () => {
+    // The Release workflow refuses a tag without them (scripts/release-notes.mjs).
+    const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+    expect(sectionFor(readFileSync('CHANGELOG.md', 'utf8'), version)).toBeTruthy();
   });
 });
 
