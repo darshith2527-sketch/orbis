@@ -147,7 +147,7 @@ jobs:
           cd installers
           sha256sum -- *.dmg *.zip *.exe *.AppImage *.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: ORBIS ${{ github.ref_name }}
