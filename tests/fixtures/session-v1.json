@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "savedAt": 1796360182900,
+  "tabs": {
+    "tab-1": {
+      "id": "tab-1",
+      "title": "Example Domains",
+      "entries": [
+        {
+          "id": "entry-1",
+          "tabId": "tab-1",
+          "url": "https://example.com/",
+          "title": "Example Domain",
+          "visitedAt": 1796360166374,
+          "navigationType": "address-bar"
+        },
+        {
+          "id": "entry-2",
+          "tabId": "tab-1",
+          "url": "https://www.iana.org/help/example-domains",
+          "title": "Example Domains",
+          "visitedAt": 1796360171379,
+          "navigationType": "address-bar"
+        }
+      ],
+      "currentIndex": 1,
+      "isLoading": false,
+      "createdAt": 1796360159017,
+      "loadError": null
+    },
+    "tab-2": {
+      "id": "tab-2",
+      "title": "Web browser - Wikipedia",
+      "entries": [
+        {
+          "id": "entry-3",
+          "tabId": "tab-2",
+          "url": "https://en.wikipedia.org/wiki/Web_browser",
+          "title": "Web browser - Wikipedia",
+          "visitedAt": 1796360176390,
+          "navigationType": "address-bar"
+        }
+      ],
+      "currentIndex": 0,
+      "isLoading": false,
+      "createdAt": 1796360176386,
+      "loadError": null
+    }
+  },
+  "tabOrder": [
+    "tab-1",
+    "tab-2"
+  ],
+  "activeTabId": "tab-2",
+  "relationships": [],
+  "nextTabSeq": 3,
+  "nextEntrySeq": 4
+}

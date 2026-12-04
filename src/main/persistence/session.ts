@@ -157,7 +157,10 @@ function migrateV1(raw: Record<string, unknown>): Record<string, unknown> {
   const remembered = typeof activeTabId === 'string' ? activeTabId : tabOrder[0];
   return {
     ...raw,
-    version: SNAPSHOT_VERSION,
+    // Version 2 exactly, not the current version: each later step still has
+    // to run (2 → 3 adds tab groups). Labelling it current skipped that step,
+    // and the file was then rejected and the user's open tabs were lost.
+    version: 2,
     tabs: migrated,
     workspaces: {
       [wsId]: {

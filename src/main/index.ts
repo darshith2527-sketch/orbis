@@ -3,6 +3,7 @@ import {
   BaseWindow,
   clipboard,
   ipcMain,
+  Menu,
   session as electronSession,
   shell,
   WebContentsView,
@@ -10,6 +11,7 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isSameEntryVisit } from './engine/navigation';
+import { appMenuTemplate } from './app-menu';
 import { isSafeExternalUrl, isTrustedSender } from './ipc-guard';
 import { BrowserEngine } from './engine/dispatcher';
 import { systemClock } from './engine/clock';
@@ -73,6 +75,15 @@ import { FOCUSING_SHORTCUTS } from '../shared/shortcuts';
  */
 
 const isDev = !app.isPackaged;
+
+// Development keeps its own data folder. The installed app's folder is
+// "ORBIS" and a development run's would be "orbis" (the package name); macOS
+// folder names ignore case, so without this the two would share one folder,
+// one set of history, and one single-instance lock. An explicit
+// --user-data-dir (used by tests) wins.
+if (isDev && !process.argv.some((a) => a.startsWith('--user-data-dir'))) {
+  app.setPath('userData', join(app.getPath('appData'), 'ORBIS Dev'));
+}
 
 let window: BaseWindow | null = null;
 let chrome: WebContentsView | null = null;
@@ -139,6 +150,8 @@ function createWindow(): void {
       // and contextBridge, which a sandboxed preload still has.
       sandbox: true,
       webSecurity: true,
+      // Developer tools for the interface exist only in development.
+      devTools: isDev,
     },
   });
   window.contentView.addChildView(chrome);
@@ -724,6 +737,9 @@ if (!app.requestSingleInstanceLock()) {
 
 app.whenReady().then(() => {
   if (!app.hasSingleInstanceLock()) return;
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(appMenuTemplate({ isMac: process.platform === 'darwin', isDev })),
+  );
   session = new SessionStore(join(app.getPath('userData'), 'session.json'));
   history = new HistoryStore(join(app.getPath('userData'), 'history.json'));
   history.load();

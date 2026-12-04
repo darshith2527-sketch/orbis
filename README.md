@@ -10,6 +10,10 @@ and consistency validation after every action.
 Chromium renders the web. **ORBIS owns the history.** That division is the point: the assignment is
 satisfied by our own data structures, not by delegating to Chromium's internal history.
 
+## Installing
+
+To use ORBIS rather than develop it, download an installer and follow [INSTALL.md](INSTALL.md). It needs no Node.js or developer tools.
+
 ## Requirements
 
 - Node.js 20 or later (developed against Node 22)

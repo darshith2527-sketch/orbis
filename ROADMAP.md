@@ -144,27 +144,29 @@ delete, saved across restarts. Verified in the running app.
 
 | | Item | Notes |
 | --- | --- | --- |
-| ✅ | Production build configuration, bundled resources | electron-vite + electron-builder |
-| 🟡 | Separate development and production settings | Basic split on `app.isPackaged` |
-| ✅ | No development dependencies in the shipped app | |
-| ✅ | Name, identifier, version | `app.orbis.browser`, 0.1.0 |
+| ✅ | Production build configuration, bundled resources | electron-vite + electron-builder. Interface, preload and main bundled; code sealed in `app.asar` with integrity checking (fuse) |
+| ✅ | Separate development and production settings | Production: no developer tools in the interface, no Reload/DevTools menu items, sealed bundle. Development: own data folder `ORBIS Dev` (before, dev and installed builds shared one folder because macOS ignores case) |
+| ✅ | No development dependencies in the shipped app | React, React DOM and lucide-react moved to devDependencies (already bundled into the interface). The app bundle went from 32 MB to 19 MB. Only the Anthropic SDK ships in `node_modules` |
+| ✅ | Name, identifier, version | `app.orbis.browser`, ORBIS, 0.1.0 |
 | ✅ | Application icon | `build/icon.svg` (the ORBIS ring on a dark tile), rendered to `icon.png` and `icon.icns` by `npm run icon`. In the packaged macOS app |
-| ✅ | Application metadata | Name, id, version, author, category, licence, permission prompts |
-| ✅ | Works without Node.js or dev tools | Packaged build verified |
-| ✅ | Storage set up on a clean install | Verified on the packaged build |
-| 🟡 | Platform installers | macOS Apple Silicon `.dmg` only |
-| 👤 | Install and launch on a clean device | |
-| ⬜ | Uninstall, upgrade from an older release | |
+| ✅ | Application metadata | Name, id, version, author, copyright, category, licence, homepage, repository, macOS permission prompts (camera, microphone, location, checked in `Info.plist`) |
+| ✅ | Native dependencies | None. ORBIS has no native modules |
+| ✅ | Works without Node.js or dev tools | Installed copy launched with no Node.js on the PATH |
+| ✅ | Storage set up on a clean install | First launch: empty tab, no failures. Files created `0600`. Tabs, history and bookmark restored after quit and relaunch |
+| ✅ | Platform installers | macOS Apple Silicon and Intel `.dmg` built here. Windows `.exe` (NSIS) and Linux `.AppImage` and `.deb` built by `.github/workflows/release.yml` on a version tag, attached to a draft release |
+| 🟡 👤 | Install and launch on a clean device | Simulated here: installed from the DMG into a separate folder, empty profile, no Node.js. A truly clean Mac, or a new macOS user account, needs you. Windows and Linux installers not yet test-installed |
+| ✅ | Uninstall | Removing the app leaves no process. Data is kept, as macOS apps do; removal steps in `INSTALL.md`. The Windows installer keeps data on uninstall |
+| ✅ | Upgrade from an older release | A real pre-Workspaces build (`db59f1d`) used, then the current build installed over its data. This found and fixed a bug that discarded open tabs from version-1 files. Now all tabs, Back history, bookmarks and history carry over. Real old file kept as a test fixture |
 
 ### Platforms
 
 | | Item | Notes |
 | --- | --- | --- |
-| 🟡 | macOS `.dmg` | Apple Silicon only; Intel not built |
-| 👤 | macOS signing and notarisation | Decided: not for now (no Apple Developer account yet). Users right-click → Open the first time. Revisit before a wide public release |
-| ⬜ | Windows `.exe` installer | Can be built on GitHub Actions |
+| ✅ | macOS `.dmg` | Apple Silicon and Intel |
+| 👤 | macOS signing and notarisation | Decided: not for now (no Apple Developer account yet). Gatekeeper rejects the app (checked with `spctl`); `INSTALL.md` explains Open Anyway. Revisit before a wide public release |
+| 🟡 | Windows `.exe` installer | Configured and built on GitHub Actions; not yet installed on a Windows machine |
 | 👤 | Windows signing | Needs a code-signing certificate |
-| ⬜ | Linux `.AppImage` / `.deb` | Can be built and smoke-tested here |
+| 🟡 | Linux `.AppImage` / `.deb` | Configured and built on GitHub Actions; not yet installed on a Linux machine |
 
 ## Phase 9 — Automatic updates
 

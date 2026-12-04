@@ -634,3 +634,63 @@ Verified in the running app (fresh profile):
 
 - GitHub → Home → GitHub: the tab has 1 entry, the log shows `RELOADED`, and the page is shown.
 - Back then went to the Start page, with Forward enabled.
+
+## Phase 8: Installable application — 2026-12-04
+
+Changes:
+
+- **Dev and production are separate.**
+  - The installed app has no developer tools in the interface (`devTools: isDev`).
+  - Its menu (`src/main/app-menu.ts`, tested) has no Reload or DevTools items, and no File menu.
+    The File menu's Close Window would take Cmd+W, which ORBIS uses to close a tab. The Edit menu
+    stays, so copy and paste keep working.
+  - Development runs use their own data folder, `ORBIS Dev`. Before, `orbis` (dev) and `ORBIS`
+    (installed) were the same folder on macOS, which ignores case. They shared history and the
+    one-copy lock, which is why an installed copy once handed over to a dev copy and quit.
+- **Smaller app.** React, React DOM and lucide-react moved to devDependencies, since they are
+  already bundled into the interface. `app.asar` went from 32 MB to 19 MB, and only the Anthropic
+  SDK ships in `node_modules`.
+- **Installers.**
+  - macOS: `dist:mac` builds Apple Silicon and Intel DMGs.
+  - Windows and Linux: `dist:win` (NSIS: choose a folder, Start menu, desktop shortcut, data kept
+    on uninstall) and `dist:linux` (AppImage, deb).
+  - `.github/workflows/release.yml` builds all three on a `v*` tag and attaches them to a draft
+    release.
+- **Metadata:** copyright, homepage and repository. `INSTALL.md` covers download, first open
+  (Gatekeeper and SmartScreen), the keychain question, data folders, upgrading, uninstalling and
+  troubleshooting. README links to it.
+- **Upgrade bug fixed.** A version-1 saved-tabs file, from before Workspaces, was labelled version
+  3 by its migration. That skipped the step that adds tab groups, so the file was rejected and set
+  aside, and the user's open tabs were lost. The migration now produces version 2 and every later
+  step runs. The existing test missed it because it built its "old" file from a current one
+  without removing the groups; corrected. `tests/unit/upgrade.test.ts` uses the real file saved by
+  the old release. The new tests fail on the old code and pass on the fix.
+
+Tests: 366 passing. Typecheck is clean.
+
+Verified on the packaged app (Apple Silicon DMG):
+
+- Mounted the DMG (layout: ORBIS plus an Applications link), copied the app out, and confirmed its
+  signature is intact.
+- Launched with no Node.js on the PATH and an empty profile: the interface loads from `app.asar`,
+  the tab starts empty, and there are no failures.
+- Browsed and bookmarked; the files were written `-rw-------`. Quit cleanly (SIGTERM). On relaunch
+  the tab, history and bookmark came back.
+- `Info.plist` has the identifier, version, copyright, category, and camera, microphone and
+  location descriptions.
+- Upgrade: built the real pre-Workspaces release (`db59f1d`), used it (2 tabs, a Back step, a
+  bookmark), then launched the current build on the same data. Before the fix: tabs lost, file
+  quarantined. After: both tabs with their Back history, the bookmark and 3 history visits, with
+  no failures and nothing quarantined.
+- Uninstall: deleting the app leaves no process and keeps the 4 data files.
+- Gatekeeper: `spctl` rejects the app, as expected for an ad-hoc signed build. `INSTALL.md`
+  explains Open Anyway.
+
+Not verified:
+
+- The default data folder location on this Mac. Your real `~/Library/Application Support/ORBIS`
+  holds your data and Electron ignores a changed HOME, so the installed app was always run with a
+  test profile.
+- Install on a truly clean Mac or a new user account.
+- The Windows and Linux installers, which are only buildable on GitHub Actions.
+- The Intel DMG beyond building it.

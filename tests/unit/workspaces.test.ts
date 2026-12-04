@@ -207,7 +207,15 @@ describe('workspaces persist', () => {
     e.dispatch({ type: 'TAB_CREATED' });
     const v2 = toSnapshot(e.getState(), 1) as unknown as Record<string, unknown>;
     const v1: Record<string, unknown> = { ...v2, version: 1 };
-    for (const k of ['workspaces', 'workspaceOrder', 'activeWorkspaceId', 'nextWorkspaceSeq'])
+    // Everything later versions added goes: workspaces (2) and tab groups (3).
+    for (const k of [
+      'workspaces',
+      'workspaceOrder',
+      'activeWorkspaceId',
+      'nextWorkspaceSeq',
+      'groups',
+      'nextGroupSeq',
+    ])
       delete v1[k];
     for (const t of Object.values(v1.tabs as Record<string, Record<string, unknown>>))
       delete t.workspaceId;
