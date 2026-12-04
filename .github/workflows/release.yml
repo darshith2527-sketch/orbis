@@ -83,6 +83,41 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.name == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ matrix.name == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.name == 'macOS' && 'true' || 'false' }}
+      # Install each installer the way a user would, start the installed app,
+      # open a page and check the engine (scripts/smoke-test.mjs). A release
+      # is only drafted when every platform's installer passes.
+      - name: Test the installer (Linux)
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a node scripts/smoke-test.mjs "$(ls dist/*.AppImage)" --no-sandbox
+          sudo apt-get install -y -q "./$(ls dist/*.deb)"
+          xvfb-run -a node scripts/smoke-test.mjs /opt/ORBIS/orbis --no-sandbox
+          sudo apt-get remove -y -q orbis
+          test ! -e /opt/ORBIS/orbis
+      - name: Test the installer (macOS)
+        if: matrix.name == 'macOS'
+        run: |
+          DMG=$(ls dist/*-arm64.dmg)
+          hdiutil attach "$DMG" -nobrowse -mountpoint /tmp/orbis-dmg
+          cp -R /tmp/orbis-dmg/ORBIS.app /tmp/ORBIS.app
+          hdiutil detach /tmp/orbis-dmg
+          codesign --verify --deep --strict /tmp/ORBIS.app
+          node scripts/smoke-test.mjs /tmp/ORBIS.app/Contents/MacOS/ORBIS
+      - name: Test the installer (Windows)
+        if: matrix.name == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem dist/*.exe | Select-Object -First 1).FullName
+          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+          $candidates = @(
+            "$env:LOCALAPPDATA/Programs/ORBIS/ORBIS.exe",
+            "$env:ProgramFiles/ORBIS/ORBIS.exe"
+          )
+          $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { Write-Error "ORBIS.exe not found after install; looked in $candidates"; exit 1 }
+          node scripts/smoke-test.mjs $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: ORBIS-${{ matrix.name }}
@@ -102,6 +137,14 @@ jobs:
         with:
           path: installers
           merge-multiple: true
+      # One file of SHA-256 checksums, so a download can be checked by hand
+      # (INSTALL.md → Checking your download). The update manifests carry
+      # SHA-512 checksums, which ORBIS checks itself before installing.
+      - name: Checksums
+        run: |
+          cd installers
+          sha256sum -- *.dmg *.zip *.exe *.AppImage *.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       # GITHUB_TOKEN can only write to this repository; publishing to the
       # releases repository needs RELEASES_TOKEN (see RELEASING.md).
       - name: Check for the publishing token
