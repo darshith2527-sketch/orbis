@@ -132,7 +132,7 @@
     ]
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
+    "@anthropic-ai/sdk": "^1.18.0",
     "electron-updater": "^6.8.11"
   },
   "homepage": "https://github.com/darshith2527-sketch/orbis",
